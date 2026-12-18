@@ -2,6 +2,20 @@ import type { Listing } from "@/lib/types";
 
 export type MockListing = Listing & { sellerRating: number; sellerReviews: number };
 
+export const productPhotos = {
+  seiko: "https://images.unsplash.com/photo-1524805444758-089113d48a6d?auto=format&fit=crop&w=1200&q=85",
+  sony: "https://cdn.etoren.com/upload/images/0.48188300_1626692750_sony-a6400-kit-16-50mm-f-3.5-5.6-oss-black.jpg",
+  jordan: "https://sportsconnectionpa.com/cdn/shop/files/NikeAirJordan1HighLostandfounds.png?v=1697298221&width=1445",
+  iphone: "https://www.telecomarmenia.am/eshop/images/product/5/16342785729819.png",
+  switch: "https://images.tcdn.com.br/img/img_prod/621461/console_nintendo_switch_oled_com_joy_con_branco_3635_4_968ebf515d66d90d57569dad8edcf041.jpg",
+  keychron: "https://static.jazp.com/uploads_700x600/selljazpcom/_7155581_fbbjlPO88EZKj8wqItGT.png",
+  canon: "https://www.cameraelectronic.com.au/cdn/shop/products/ef5018st_0_4_1200x1200.jpg?v=1680172370",
+  gshock: "https://bizweb.dktcdn.net/thumb/1024x1024/100/283/593/products/ga-2100-1adr-d44d186a74d54167a8507a9ace8143d8-master.png?v=1569060290983",
+  lamp: "https://images.unsplash.com/photo-1507473885765-e6ed057f782c?auto=format&fit=crop&w=1200&q=85",
+  card: "https://images.unsplash.com/photo-1612036782180-6f0b6cd846fe?auto=format&fit=crop&w=1200&q=85",
+};
+
+
 const inHours = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
 
 export const mockListings: MockListing[] = [
