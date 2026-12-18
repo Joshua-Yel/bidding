@@ -1,5 +1,5 @@
 import { demoListings } from "@/lib/demo-data";
-import { mockListings } from "@/data/mockListings";
+import { mockListings, productPhotos } from "@/data/mockListings";
 import { createClient } from "@/lib/supabase/server";
 import type { Listing } from "@/lib/types";
 
@@ -27,7 +27,7 @@ function mapRow(row: Row, client: Awaited<ReturnType<typeof createClient>>): Lis
     id: String(row.id), auctionId: typeof auction?.id === "string" ? auction.id : undefined,
     sellerId: String(row.seller_id), slug: String(row.slug), title: String(row.title),
     category: String(category?.name ?? "Other permitted items"), condition: row.condition as Listing["condition"],
-    type, image: image ?? "/images/products/watch.svg", location: String(row.location_city ?? ""),
+    type, image: image ?? productPhotos.seiko, location: String(row.location_city ?? ""),
     seller: String(sellerProfile?.store_name ?? profile?.display_name ?? "Marketplace seller"),
     sellerVerified: ["IDENTITY","BUSINESS"].includes(String(sellerProfile?.verification_level ?? "")),
     currentPrice: Number(currentPriceMinor ?? 0) / 100,
