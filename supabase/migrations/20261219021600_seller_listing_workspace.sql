@@ -79,3 +79,20 @@ begin
 end; $$;
 revoke all on function public.seller_duplicate_listing(uuid) from public;
 grant execute on function public.seller_duplicate_listing(uuid) to authenticated;
+
+
+create or replace function public.seller_submit_draft(p_listing_id uuid)
+returns void language plpgsql security definer set search_path=public as $$
+declare v_user uuid:=auth.uid(); v_listing public.listings%rowtype;
+begin
+ if v_user is null then raise exception 'Authentication required'; end if;
+ select * into v_listing from public.listings where id=p_listing_id and seller_id=v_user and status='DRAFT' for update;
+ if not found then raise exception 'Only your drafts can be submitted'; end if;
+ if v_listing.listing_type<>'FIXED_PRICE' then
+  update public.auctions set starts_at=now(),ends_at=now()+greatest(interval '6 hours',ends_at-starts_at),status='SCHEDULED',updated_at=now() where listing_id=p_listing_id;
+  if not found then raise exception 'Auction settings are missing from this draft'; end if;
+ end if;
+ update public.listings set status='PENDING_REVIEW',updated_at=now() where id=p_listing_id;
+end; $$;
+revoke all on function public.seller_submit_draft(uuid) from public;
+grant execute on function public.seller_submit_draft(uuid) to authenticated;
