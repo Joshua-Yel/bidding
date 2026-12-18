@@ -1,4 +1,3 @@
-import Image from "next/image";
 import Link from "next/link";
 import { Clock3, Gavel, MapPin, Star, Heart } from "lucide-react";
 import type { MockListing } from "@/data/mockListings";
@@ -20,7 +19,7 @@ export function AuctionCard({ listing }: { listing: MockListing }) {
   return <article className="listing-card auction-card">
     <div className="auction-card-media">
       <Link href={href} className="card-image">
-        <Image src={listing.image} alt={listing.title} fill sizes="(max-width: 700px) 48vw, (max-width: 1024px) 25vw, 19vw"/>
+        <img src={listing.image} alt={listing.title} className="absolute inset-0 h-full w-full object-cover" loading="lazy"/>
         {auction && <span className="image-countdown tabular-nums"><Clock3 size={11}/>{remaining(listing.endsAt)}</span>}
         {!auction && <span className="image-fixed-label">BUY NOW</span>}
       </Link>

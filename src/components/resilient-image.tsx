@@ -3,7 +3,7 @@
 import Image, { type ImageProps } from "next/image";
 import { useState } from "react";
 
-const FALLBACK_IMAGE = "/images/products/watch.svg";
+const FALLBACK_IMAGE = "https://images.unsplash.com/photo-1524805444758-089113d48a6d?auto=format&fit=crop&w=1200&q=85";
 
 type Props = Omit<ImageProps, "src"> & { src: string };
 

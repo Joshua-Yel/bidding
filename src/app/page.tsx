@@ -38,7 +38,7 @@ export default function HomePage() {
       <article className="hot-auction-card hot-auction-horizontal lg:col-span-5">
         <div className="hot-auction-heading"><span>FEATURED HOT AUCTION</span><span className="hot-live-dot"><i/> LIVE</span></div>
         <div className="hot-auction-horizontal-body">
-          <Link href={`/auctions/${featured.slug}`} className="hot-auction-image"><img src={featured.image} alt={featured.title} loading="eager" fetchPriority="high"/></Link>
+          <Link href={`/auctions/${featured.slug}`} className="hot-auction-image"><img src={featured.image} alt={featured.title} className="absolute inset-0 h-full w-full object-cover" loading="eager" fetchPriority="high"/></Link>
           <div className="hot-auction-body">
             <div className="hot-auction-meta">PRE-OWNED <span>·</span> MARIKINA</div>
             <Link href={`/auctions/${featured.slug}`} className="hot-auction-title">Vintage Seiko 5 Automatic Diver</Link>
@@ -53,7 +53,7 @@ export default function HomePage() {
       <div className="category-rail-label"><span>SHOP BY</span><strong>Category</strong></div>
       <nav className="category-pills category-tiles" aria-label="Shop by category">
         {categories.slice(0,7).map((category) => { const visual=categoryVisuals.find((item)=>item.slug===category.slug); return <Link href={`/category/${category.slug}`} key={category.slug}>
-          <span className="category-tile-image">{visual && <img src={visual.image} alt="" loading="lazy"/>}</span><strong>{category.name}</strong><small>{category.count}</small>
+          <span className="category-tile-image">{visual && <img src={visual.image} alt="" className="absolute inset-0 h-full w-full object-cover" loading="lazy"/>}</span><strong>{category.name}</strong><small>{category.count}</small>
         </Link>;})}
       </nav><Link href="/browse" className="category-all">All categories <ArrowRight size={15}/></Link>
     </div></section>
