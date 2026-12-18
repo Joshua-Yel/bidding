@@ -685,9 +685,12 @@ begin
  if not found then raise exception 'Auction not found'; end if;
  select * into v_l from public.listings where id=v_a.listing_id;
  if v_l.seller_id<>v_user then raise exception 'Only the seller can choose this resolution'; end if;
- if v_a.status<>'AWAITING_PAYMENT' then raise exception 'Auction is not awaiting winner payment'; end if;
- select * into v_order from public.orders where auction_id=p_auction_id and status='PENDING_PAYMENT' for update;
- if not found or v_order.payment_due_at>v_now then raise exception 'Winner payment deadline has not passed'; end if;
+ if v_a.status not in ('AWAITING_PAYMENT','RESOLUTION_REQUIRED') then raise exception 'Auction is not awaiting a non-payment resolution'; end if;
+ if v_a.status='AWAITING_PAYMENT' then
+   select * into v_order from public.orders where auction_id=p_auction_id and status='PENDING_PAYMENT' for update;
+   if not found or v_order.payment_due_at>v_now then raise exception 'Winner payment deadline has not passed'; end if;
+   update public.orders set status='PAYMENT_EXPIRED',updated_at=v_now where id=v_order.id;
+ end if;
  select * into v_existing from public.auction_resolutions where auction_id=p_auction_id;
  if found then
    if v_existing.resolution<>p_resolution or v_existing.status<>'OPEN' then raise exception 'A different resolution is already active'; end if;
@@ -695,7 +698,6 @@ begin
  else
    insert into public.auction_resolutions(auction_id,seller_id,resolution) values(p_auction_id,v_user,p_resolution) returning id into v_resolution;
  end if;
- update public.orders set status='PAYMENT_EXPIRED',updated_at=v_now where id=v_order.id;
  if p_resolution='OFFER_TO_NEXT_BIDDER' then
    update public.successor_offers set status='EXPIRED' where auction_id=p_auction_id and status='PENDING' and response_deadline<=v_now;
    if exists(select 1 from public.successor_offers where auction_id=p_auction_id and status='PENDING') then raise exception 'A successor invitation is already pending'; end if;
