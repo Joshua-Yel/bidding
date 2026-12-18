@@ -1,9 +1,8 @@
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/supabase/server";
 
 export default async function SellPage() {
-  const supabase = await createClient();
-  const { data: { user } } = supabase ? await supabase.auth.getUser() : { data: { user: null } };
+  const user = await getCurrentUser();
   return <main className="page-shell">
     <div className="page-heading"><span className="eyebrow">SELL ON THE MARKETPLACE</span><h1>List something for sale.</h1><p>Choose the format that works for your item.</p></div>
     <div className="sell-options">
