@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { ResilientImage } from "@/components/resilient-image";
 import Link from "next/link";
 import { Clock3, MapPin, Gavel, BadgeCheck } from "lucide-react";
 import { SaveListingButton } from "@/components/save-listing-button";
@@ -20,7 +20,7 @@ export function ListingCard({ listing }: { listing: Listing }) {
   const urgency = listing.status === "SCHEDULED" ? "scheduled" : timeLeft < 900_000 ? "critical" : timeLeft < 3_600_000 ? "warning" : "";
   return <article className="listing-card">
     <Link href={auction ? `/auctions/${listing.slug}` : `/listing/${listing.slug}`} className="card-image">
-      <Image src={listing.image} alt={listing.title} fill sizes="(max-width: 640px) 48vw, (max-width: 1024px) 30vw, 22vw" />
+      <ResilientImage src={listing.image} alt={listing.title} fill sizes="(max-width: 640px) 48vw, (max-width: 1024px) 30vw, 22vw" />
       <span className={auction ? "type-label" : "type-label fixed"}>{auction ? <>{listing.status === "ACTIVE" && <i className="live-dot"/>}{listing.status === "SCHEDULED" ? "Scheduled" : "Live auction"}</> : "Fixed price"}</span>{listing.isDemo&&<span className="sample-label">Sample</span>}
     </Link>
     <div className="card-content">
