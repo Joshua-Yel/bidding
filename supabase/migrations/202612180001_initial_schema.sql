@@ -1061,7 +1061,7 @@ begin
  values(new.id,new.listing_id,jsonb_build_object('title',v_listing.title,'slug',v_listing.slug,'description',v_listing.description,'condition',v_listing.condition,'category_id',v_listing.category_id,'seller_id',v_listing.seller_id,'location_city',v_listing.location_city,'shipping_details',v_listing.shipping_details,'captured_at',clock_timestamp()));
  return new;
 end;
-$;
+$$;
 create trigger orders_capture_listing_snapshot before insert on public.orders
 for each row execute function public.capture_order_listing_snapshot();
 
