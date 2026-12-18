@@ -384,7 +384,6 @@ revoke select on public.seller_profiles from anon,authenticated;
 grant select(user_id,seller_type,store_name,bio,verification_level,created_at) on public.seller_profiles to anon,authenticated;
 revoke update on public.seller_profiles from anon,authenticated;
 grant update(seller_type,store_name,bio,is_accepting_orders) on public.seller_profiles to authenticated;
-create policy "Public can read profile display fields" on public.profiles for select using (true);
 revoke select on public.profiles from anon,authenticated;
 grant select(id,display_name,username,avatar_path,account_status,created_at) on public.profiles to anon,authenticated;
 create policy "Public can read profile display fields" on public.profiles for select using (true);
@@ -413,8 +412,6 @@ create policy "Users read events for own offers" on public.offer_events for sele
 revoke insert,update,delete on public.bids from anon,authenticated;
 revoke insert,update,delete on public.auctions from anon,authenticated;
 revoke insert,update,delete on public.auction_events from anon,authenticated;
-revoke all on function public.create_listing_with_auction(jsonb,jsonb) from public;
-grant execute on function public.create_listing_with_auction(jsonb,jsonb) to authenticated;
 revoke all on function public.place_bid(uuid,bigint,uuid) from public;
 grant execute on function public.place_bid(uuid,bigint,uuid) to authenticated;
 revoke all on function public.buy_now(uuid,uuid) from public;
@@ -624,6 +621,9 @@ grant execute on function public.admin_review_listing(uuid,boolean) to authentic
 revoke all on function public.settle_auction(uuid) from public;
 grant execute on function public.settle_auction(uuid) to service_role;
 
+
+revoke all on function public.create_listing_with_auction(jsonb,jsonb) from public;
+grant execute on function public.create_listing_with_auction(jsonb,jsonb) to authenticated;
 
 create or replace function public.attach_listing_image(p_listing_id uuid,p_storage_path text,p_alt_text text default null)
 returns uuid language plpgsql security definer set search_path=public
