@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, Clock3, ShieldCheck, Tag } from "lucide-react";
-import { demoListings, categories } from "@/lib/demo-data";
+import { categories } from "@/lib/demo-data";
+import { getListings } from "@/lib/marketplace";
 import { ListingCard } from "@/components/listing-card";
 
 export default function HomePage() {
@@ -13,7 +14,7 @@ export default function HomePage() {
     </section>
     <section className="category-strip"><div className="page-shell"><div className="section-top"><div><span className="eyebrow">A LITTLE OF EVERYTHING</span><h2>Browse by category</h2></div><Link href="/browse" className="text-link">All categories <ArrowRight size={16}/></Link></div><div className="category-grid">{categories.slice(0,6).map((c,i)=><Link href={`/category/${c.slug}`} key={c.slug} className="category-tile"><span className="category-number">0{i+1}</span><strong>{c.name}</strong><span>{c.count} listings <ArrowUpRight size={14}/></span></Link>)}</div></div></section>
     <section className="page-shell listing-section"><div className="section-top"><div><span className="eyebrow">DON'T WAIT TOO LONG</span><h2>Ending soon</h2><p>Auctions with the clock running down.</p></div><Link href="/auctions?sort=ending" className="text-link">See all auctions <ArrowRight size={16}/></Link></div><div className="listing-grid">{ending.map(item=><ListingCard key={item.id} listing={item}/>)}</div></section>
-    <section className="page-shell listing-section new-section"><div className="section-top"><div><span className="eyebrow">JUST LISTED</span><h2>Fresh on the marketplace</h2><p>New finds from sellers around the country.</p></div><Link href="/browse" className="text-link">Browse everything <ArrowRight size={16}/></Link></div><div className="listing-grid">{demoListings.slice(4,8).map(item=><ListingCard key={item.id} listing={item}/>)}</div></section>
+    <section className="page-shell listing-section new-section"><div className="section-top"><div><span className="eyebrow">JUST LISTED</span><h2>Fresh on the marketplace</h2><p>New finds from sellers around the country.</p></div><Link href="/browse" className="text-link">Browse everything <ArrowRight size={16}/></Link></div><div className="listing-grid">{listings.slice(4,8).map(item=><ListingCard key={item.id} listing={item}/>)}</div></section>
     <section className="sell-band"><div className="page-shell sell-band-inner"><div><span className="eyebrow">HAVE SOMETHING TO SELL?</span><h2>Let the market<br/>decide its value.</h2></div><Link className="button button-light" href="/sell">List an item <ArrowUpRight size={17}/></Link></div></section>
   </main>;
 }
