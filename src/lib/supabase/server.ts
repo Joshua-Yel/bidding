@@ -18,4 +18,11 @@ export const createClient = cache(async function createClient() {
       }
     }
   });
-}
+});
+
+export const getCurrentUser = cache(async () => {
+  const supabase = await createClient();
+  if (!supabase) return null;
+  const { data: { user } } = await supabase.auth.getUser();
+  return user;
+});
