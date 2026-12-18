@@ -369,6 +369,7 @@ begin
   if v_l.seller_id=v_user then raise exception 'You cannot buy your own listing'; end if;
   if v_a.status <> 'ACTIVE' or v_now >= v_a.ends_at then raise exception 'Buy Now is no longer available'; end if;
   if v_a.buy_now_price_minor is null or v_a.buy_now_policy is null then raise exception 'Buy Now is not enabled'; end if;
+  if v_a.buy_now_price_minor<=v_a.current_price_minor then raise exception 'Buy Now price must be higher than the current bid'; end if;
   if v_a.buy_now_policy='UNTIL_FIRST_BID' and v_a.bid_count>0 then raise exception 'Buy Now ended after the first bid'; end if;
   if v_a.buy_now_policy='UNTIL_RESERVE_MET' and v_a.reserve_met_at is not null then raise exception 'Buy Now ended because the reserve was met'; end if;
   insert into public.orders(listing_id,auction_id,buyer_id,seller_id,item_subtotal_minor,payment_due_at)
@@ -743,6 +744,26 @@ revoke all on function public.select_nonpayment_resolution(uuid,text) from publi
 grant execute on function public.select_nonpayment_resolution(uuid,text) to authenticated;
 revoke all on function public.respond_to_successor_offer(uuid,boolean) from public;
 grant execute on function public.respond_to_successor_offer(uuid,boolean) to authenticated;
+
+
+create or replace function public.activate_due_auctions()
+returns integer language plpgsql security definer set search_path=public
+as $
+declare v_count integer;
+begin
+ if auth.role()<>'service_role' then raise exception 'Service role required'; end if;
+ update public.auctions a set status='ACTIVE',updated_at=clock_timestamp(),version=version+1
+ from public.listings l
+ where a.listing_id=l.id and a.status='SCHEDULED' and l.status='SCHEDULED'
+   and a.starts_at<=clock_timestamp() and a.ends_at>clock_timestamp();
+ get diagnostics v_count=row_count;
+ update public.listings l set status='ACTIVE',updated_at=clock_timestamp()
+ from public.auctions a where a.listing_id=l.id and a.status='ACTIVE' and l.status='SCHEDULED';
+ return v_count;
+end;
+$;
+revoke all on function public.activate_due_auctions() from public;
+grant execute on function public.activate_due_auctions() to service_role;
 
 create or replace function public.get_public_auction(p_auction_id uuid)
 returns jsonb language sql stable security definer set search_path=public
