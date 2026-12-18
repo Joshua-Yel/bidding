@@ -17,23 +17,22 @@ The PRD defines the product personality and suggested tagline (“Buy. Bid. Win.
 
 ## Local development
 1. Install Node.js 20.9+.
-2. Copy `.env.example` to `.env.local` and add your Supabase project URL and anon key.
+2. Copy `.env.example` to `.env.local` and use the project URL and publishable key already populated in `.env.example`.
 3. Install dependencies with `npm install`.
 4. Run `npm run dev`.
 
 Without Supabase credentials, public pages use clearly identified local demonstration data. Authentication and transactional actions require a configured Supabase project.
 
 ## Supabase setup
-1. Create a Supabase project and configure email authentication.
-2. Link the CLI to the project: `supabase link --project-ref <project-ref>`.
-3. Apply the SQL migration: `supabase db push`.
-4. Run `supabase/seed.sql` against the project to seed categories and storage buckets/policies.
-5. Deploy the scheduled worker: `supabase functions deploy process-auctions`.
-6. Set function secrets:
+1. The `bidding` Supabase project is already connected and the migrations (schema, categories/storage setup, and security hardening) have been applied.
+2. For a fresh clone, link the CLI: `supabase link --project-ref rjealsymrvynzejhdezp`, then run `supabase db push` to apply the tracked migrations.
+3. Configure email authentication and redirect URLs in Supabase Auth.
+4. Deploy the scheduled worker: `supabase functions deploy process-auctions`.
+5. Set function secrets:
    - `supabase secrets set AUCTION_CRON_SECRET=<long-random-secret>`
    - Supabase supplies `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to deployed Edge Functions.
 7. Invoke `process-auctions` from Supabase Cron or an external scheduler at least once per minute with the header `x-auction-cron-secret: <secret>`.
-8. Add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` to `.env.local` and your Vercel project.
+8. Copy `.env.example` to `.env.local` (it contains the actual project URL and publishable key) and add the same two variables to your Vercel project.
 9. To access listing moderation, set the administrator user's Supabase Auth **app_metadata** role to `admin`. Do not use user-editable `user_metadata` for admin authorization.
 
 The worker activates scheduled auctions, settles expired auctions, and releases expired fixed-price inventory reservations.
@@ -52,7 +51,7 @@ The worker activates scheduled auctions, settles expired auctions, and releases 
 - Notifications, reviews, disputes UI, reporting workflows, rate limits, fraud controls, audit dashboards and production monitoring remain incomplete.
 - The 24-hour payment deadline, 24-hour successor response deadline, 48-hour offer expiry, 120-second anti-sniping window and 120-second extension are configurable proposed defaults, not final approved policy.
 - The exact platform bid-increment floor is configurable in `platform_settings`; the initial seed value is ₱10.
-- The schema has not been applied to a live Supabase project as part of this build, and the application has not yet been connected to a live payment provider.
+- The database schema and initial category/storage setup have been applied to the `bidding` Supabase project. Payment provider integration is still outstanding.
 
 ## Verification
 GitHub Actions runs TypeScript checks, ESLint and a production Next.js build on each push. Database migration execution and responsive visual QA still need to be run against a configured Supabase environment and browser.
