@@ -24,7 +24,7 @@ export function SiteHeader() {
       }).catch(() => { if (alive) setUser(null); });
       const result = supabase.auth.onAuthStateChange((event, session) => {
         if (alive) setUser(session?.user ? { id: session.user.id, email: session.user.email, name: session.user.user_metadata?.full_name ?? session.user.user_metadata?.name } : null);
-        if (event === "SIGNED_IN" || event === "SIGNED_OUT" || event === "USER_UPDATED") router.refresh();
+
       });
       subscription = result.data.subscription;
     } catch { setUser(null); }
@@ -47,7 +47,7 @@ export function SiteHeader() {
   return <header className="site-header">
     <div className="header-main page-shell">
       <Link href="/" className="wordmark" aria-label="Marketplace home"><span className="wordmark-mark"><Gavel size={19} strokeWidth={2}/></span><span>BID<span className="wordmark-period">.</span></span></Link>
-      <form action="/search" className="header-search"><Search size={18}/><input name="q" placeholder="Search products, brands and categories" aria-label="Search marketplace"/><button type="submit">Search</button></form>
+      <form className="header-search" onSubmit={(event) => { event.preventDefault(); const form = new FormData(event.currentTarget); router.push(`/search?q=${encodeURIComponent(String(form.get("q") ?? ""))}`); }}><Search size={18}/><input name="q" placeholder="Search products, brands and categories" aria-label="Search marketplace"/><button type="submit">Search</button></form>
       <nav className="header-actions" aria-label="Main navigation">
         <Link href="/watchlist"><Heart size={17}/> <span>Watchlist</span></Link>
         <Link href="/messages"><MessageCircle size={17}/> <span>Messages</span></Link>
