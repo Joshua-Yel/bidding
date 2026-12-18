@@ -478,7 +478,7 @@ grant execute on function public.buy_now(uuid,uuid) to authenticated;
 
 create or replace function public.create_listing_with_auction(p_listing jsonb,p_auction jsonb default '{}'::jsonb)
 returns jsonb language plpgsql security definer set search_path=public
-as $
+as $$
 declare
   v_user uuid := auth.uid();
   v_listing_id uuid := gen_random_uuid();
@@ -529,7 +529,7 @@ begin
   returning id into v_auction_id;
   return jsonb_build_object('listing_id',v_listing_id,'auction_id',v_auction_id,'slug',v_slug,'status',v_status);
 end;
-$;
+$$;
 revoke all on function public.create_listing_with_auction(jsonb,jsonb) from public;
 grant execute on function public.create_listing_with_auction(jsonb,jsonb) to authenticated;
 
@@ -538,7 +538,7 @@ create unique index one_open_offer_per_buyer_listing on public.offers(listing_id
 
 create or replace function public.purchase_fixed_price_listing(p_listing_id uuid,p_quantity int,p_idempotency_key uuid)
 returns jsonb language plpgsql security definer set search_path=public
-as $
+as $$
 declare
   v_user uuid:=auth.uid(); v_settings public.platform_settings%rowtype; v_listing public.listings%rowtype; v_order uuid; v_cached jsonb; v_total bigint;
 begin
@@ -559,11 +559,11 @@ begin
   insert into public.idempotency_records(user_id,idempotency_key,operation,result) values(v_user,p_idempotency_key,'FIXED_PURCHASE',v_cached);
   return v_cached;
 end;
-$;
+$$;
 
 create or replace function public.submit_offer(p_listing_id uuid,p_amount_minor bigint,p_idempotency_key uuid)
 returns jsonb language plpgsql security definer set search_path=public
-as $
+as $$
 declare
   v_user uuid:=auth.uid(); v_settings public.platform_settings%rowtype; v_listing public.listings%rowtype; v_offer uuid; v_cached jsonb;
 begin
@@ -583,11 +583,11 @@ begin
   insert into public.idempotency_records(user_id,idempotency_key,operation,result) values(v_user,p_idempotency_key,'SUBMIT_OFFER',v_cached);
   return v_cached;
 end;
-$;
+$$;
 
 create or replace function public.respond_to_offer(p_offer_id uuid,p_action text,p_counter_amount_minor bigint default null)
 returns jsonb language plpgsql security definer set search_path=public
-as $
+as $$
 declare
   v_user uuid:=auth.uid(); v_settings public.platform_settings%rowtype; v_offer public.offers%rowtype; v_listing public.listings%rowtype; v_order uuid;
 begin
@@ -616,11 +616,11 @@ begin
   end if;
   raise exception 'You are not allowed to perform that offer action';
 end;
-$;
+$$;
 
 create or replace function public.admin_review_listing(p_listing_id uuid,p_approve boolean)
 returns jsonb language plpgsql security definer set search_path=public
-as $
+as $$
 declare v_listing public.listings%rowtype; v_now timestamptz:=clock_timestamp(); v_new_status public.listing_status;
 begin
   if coalesce(auth.jwt()->'app_metadata'->>'role','')<>'admin' then raise exception 'Admin access required'; end if;
@@ -636,11 +636,11 @@ begin
   update public.auctions set status=case when starts_at>v_now then 'SCHEDULED'::public.auction_status else 'ACTIVE'::public.auction_status end,updated_at=v_now where listing_id=p_listing_id;
   return jsonb_build_object('success',true,'status',v_new_status);
 end;
-$;
+$$;
 
 create or replace function public.settle_auction(p_auction_id uuid)
 returns jsonb language plpgsql security definer set search_path=public
-as $
+as $$
 declare v_settings public.platform_settings%rowtype; v_a public.auctions%rowtype; v_winner uuid; v_amount bigint; v_order uuid; v_now timestamptz:=clock_timestamp();
 begin
   if auth.role()<>'service_role' then raise exception 'Service role required'; end if;
@@ -663,7 +663,7 @@ begin
   insert into public.auction_events(auction_id,event_type,metadata) values(p_auction_id,'WINNER_DECLARED',jsonb_build_object('order_id',v_order));
   return jsonb_build_object('settled',true,'status','AWAITING_PAYMENT','orderId',v_order);
 end;
-$;
+$$;
 revoke all on function public.purchase_fixed_price_listing(uuid,int,uuid) from public;
 grant execute on function public.purchase_fixed_price_listing(uuid,int,uuid) to authenticated;
 revoke all on function public.submit_offer(uuid,bigint,uuid) from public;
@@ -681,7 +681,7 @@ grant execute on function public.create_listing_with_auction(jsonb,jsonb) to aut
 
 create or replace function public.attach_listing_image(p_listing_id uuid,p_storage_path text,p_alt_text text default null)
 returns uuid language plpgsql security definer set search_path=public
-as $
+as $$
 declare v_user uuid:=auth.uid(); v_image uuid;
 begin
  if v_user is null then raise exception 'Authentication required'; end if;
@@ -690,14 +690,14 @@ begin
  insert into public.listing_images(listing_id,storage_path,alt_text) values(p_listing_id,p_storage_path,p_alt_text) returning id into v_image;
  return v_image;
 end;
-$;
+$$;
 revoke all on function public.attach_listing_image(uuid,text,text) from public;
 grant execute on function public.attach_listing_image(uuid,text,text) to authenticated;
 
 
 create or replace function public.select_nonpayment_resolution(p_auction_id uuid,p_resolution text)
 returns jsonb language plpgsql security definer set search_path=public
-as $
+as $$
 declare v_user uuid:=auth.uid(); v_settings public.platform_settings%rowtype; v_a public.auctions%rowtype; v_l public.listings%rowtype; v_order public.orders%rowtype; v_bidder uuid; v_amount bigint; v_resolution uuid; v_existing public.auction_resolutions%rowtype; v_successor uuid; v_now timestamptz:=clock_timestamp();
 begin
  if v_user is null then raise exception 'Authentication required'; end if;
@@ -747,11 +747,11 @@ begin
  values(p_auction_id,v_user,'NONPAYMENT_RESOLUTION_SELECTED',jsonb_build_object('resolution',p_resolution,'successor_offer_id',v_successor));
  return jsonb_build_object('success',true,'resolution',p_resolution,'successorOfferId',v_successor);
 end;
-$;
+$$;
 
 create or replace function public.respond_to_successor_offer(p_successor_offer_id uuid,p_accept boolean)
 returns jsonb language plpgsql security definer set search_path=public
-as $
+as $$
 declare v_user uuid:=auth.uid(); v_settings public.platform_settings%rowtype; v_offer public.successor_offers%rowtype; v_a public.auctions%rowtype; v_l public.listings%rowtype; v_order uuid; v_now timestamptz:=clock_timestamp();
 begin
  if v_user is null then raise exception 'Authentication required'; end if;
@@ -778,7 +778,7 @@ begin
  values(v_a.id,v_user,'SUCCESSOR_ACCEPTED',jsonb_build_object('order_id',v_order));
  return jsonb_build_object('success',true,'status','AWAITING_PAYMENT','orderId',v_order);
 end;
-$;
+$$;
 revoke all on function public.select_nonpayment_resolution(uuid,text) from public;
 grant execute on function public.select_nonpayment_resolution(uuid,text) to authenticated;
 revoke all on function public.respond_to_successor_offer(uuid,boolean) from public;
@@ -787,7 +787,7 @@ grant execute on function public.respond_to_successor_offer(uuid,boolean) to aut
 
 create or replace function public.activate_due_auctions()
 returns integer language plpgsql security definer set search_path=public
-as $
+as $$
 declare v_count integer;
 begin
  if auth.role()<>'service_role' then raise exception 'Service role required'; end if;
@@ -800,7 +800,7 @@ begin
  from public.auctions a where a.listing_id=l.id and a.status='ACTIVE' and l.status='SCHEDULED';
  return v_count;
 end;
-$;
+$$;
 revoke all on function public.activate_due_auctions() from public;
 grant execute on function public.activate_due_auctions() to service_role;
 
@@ -826,14 +826,14 @@ begin
   );
   return new;
 end;
-$;
+$$;
 create trigger auctions_broadcast_update after update on public.auctions
 for each row execute function public.broadcast_auction_update();
 
 
 create or replace function public.start_conversation(p_listing_id uuid)
 returns uuid language plpgsql security definer set search_path=public
-as $
+as $$
 declare v_user uuid:=auth.uid(); v_seller uuid; v_conversation uuid;
 begin
  if v_user is null then raise exception 'Authentication required'; end if;
@@ -849,10 +849,10 @@ begin
  insert into public.conversation_members(conversation_id,user_id) values(v_conversation,v_user),(v_conversation,v_seller);
  return v_conversation;
 end;
-$;
+$$;
 create or replace function public.answer_listing_question(p_question_id uuid,p_answer text)
 returns uuid language plpgsql security definer set search_path=public
-as $
+as $$
 declare v_user uuid:=auth.uid(); v_listing uuid; v_seller uuid; v_answer uuid;
 begin
  if v_user is null then raise exception 'Authentication required'; end if;
@@ -862,7 +862,7 @@ begin
  insert into public.listing_answers(question_id,author_id,answer) values(p_question_id,v_user,trim(p_answer)) returning id into v_answer;
  return v_answer;
 end;
-$;
+$$;
 revoke all on function public.start_conversation(uuid) from public;
 grant execute on function public.start_conversation(uuid) to authenticated;
 revoke all on function public.answer_listing_question(uuid,text) from public;
