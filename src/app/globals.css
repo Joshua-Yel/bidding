@@ -327,3 +327,6 @@ button,input,select,textarea{font-family:inherit}
 .card-countdown.critical{color:var(--brand-primary);font-weight:800}
 .card-countdown.critical svg{color:var(--brand-primary)}
 .type-label .live-dot{box-shadow:0 0 0 3px #D9381E26}
+
+/* Keep every page title in the marketplace sans-serif family. */
+h1,h2,h3,h4,h5,h6{font-family:inherit}
