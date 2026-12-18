@@ -1072,7 +1072,7 @@ for each row execute function public.capture_order_listing_snapshot();
 
 create or replace function public.release_expired_inventory_reservations()
 returns integer language plpgsql security definer set search_path=public
-as $
+as $$
 declare v_res public.inventory_reservations%rowtype; v_count integer:=0; v_now timestamptz:=clock_timestamp();
 begin
  if auth.role()<>'service_role' then raise exception 'Service role required'; end if;
