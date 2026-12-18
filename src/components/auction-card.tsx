@@ -1,7 +1,6 @@
-import { ResilientImage } from "@/components/resilient-image";
+import Image from "next/image";
 import Link from "next/link";
-import { Clock3, Gavel, MapPin, Star } from "lucide-react";
-import { SaveListingButton } from "@/components/save-listing-button";
+import { Clock3, Gavel, MapPin, Star, Heart } from "lucide-react";
 import type { MockListing } from "@/data/mockListings";
 import { peso } from "@/lib/types";
 
@@ -21,11 +20,11 @@ export function AuctionCard({ listing }: { listing: MockListing }) {
   return <article className="listing-card auction-card">
     <div className="auction-card-media">
       <Link href={href} className="card-image">
-        <ResilientImage src={listing.image} alt={listing.title} fill sizes="(max-width: 700px) 48vw, (max-width: 1024px) 25vw, 19vw"/>
+        <Image src={listing.image} alt={listing.title} fill sizes="(max-width: 700px) 48vw, (max-width: 1024px) 25vw, 19vw"/>
         {auction && <span className="image-countdown tabular-nums"><Clock3 size={11}/>{remaining(listing.endsAt)}</span>}
         {!auction && <span className="image-fixed-label">BUY NOW</span>}
       </Link>
-      <SaveListingButton listingId={listing.id} isDemo={true} className="auction-card-heart"/>
+      <button type="button" className="save-button auction-card-heart" disabled aria-label="Sample listings cannot be saved"><Heart size={17}/></button>
     </div>
     <div className="card-content">
       <div className="card-category">{listing.category}</div>
