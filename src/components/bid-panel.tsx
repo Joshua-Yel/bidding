@@ -2,12 +2,12 @@
 import { useState } from "react";
 import { peso } from "@/lib/types";
 
-export function BidPanel({listingId,currentPrice,minIncrement,buyNowPrice,isDemo}:{listingId:string;currentPrice:number;minIncrement:number;buyNowPrice?:number;isDemo?:boolean}) {
+export function BidPanel({listingId,currentPrice,minIncrement,buyNowPrice,isDemo,isScheduled}:{listingId:string;currentPrice:number;minIncrement:number;buyNowPrice?:number;isDemo?:boolean;isScheduled?:boolean}) {
   const [amount,setAmount]=useState(String(currentPrice+minIncrement));
   const [message,setMessage]=useState("");
   const [busy,setBusy]=useState(false);
   async function callRpc(name:"place_bid"|"buy_now"){
-    if(isDemo){setMessage("This is a sample listing. Live transactions are not enabled.");return;}
+    if(isDemo){setMessage("This is a sample listing. Live transactions are not enabled.");return;}if(isScheduled){setMessage("Bidding opens when the scheduled auction starts.");return;}
     setBusy(true);setMessage("");
     try{
       const {createClient}=await import("@/lib/supabase/client");
@@ -21,5 +21,5 @@ export function BidPanel({listingId,currentPrice,minIncrement,buyNowPrice,isDemo
     }catch(e){setMessage(e instanceof Error?e.message:"Unable to complete this action.");}
     finally{setBusy(false);}
   }
-  return <><div className="bid-form"><input type="number" min={currentPrice+minIncrement} step="1" value={amount} onChange={e=>setAmount(e.target.value)} aria-label="Your bid in Philippine pesos" disabled={isDemo||busy}/><button onClick={()=>callRpc("place_bid")} disabled={isDemo||busy}>{isDemo?"Sample listing":busy?"Please wait":"Place bid"}</button></div>{buyNowPrice&&<button className="buy-now-button" onClick={()=>callRpc("buy_now")} disabled={isDemo||busy}>Buy Now for {peso(buyNowPrice)}</button>}{message&&<div className="form-message" role="status">{message}</div>}</>;
+  return <><div className="bid-form"><input type="number" min={currentPrice+minIncrement} step="1" value={amount} onChange={e=>setAmount(e.target.value)} aria-label="Your bid in Philippine pesos" disabled={isDemo||isScheduled||busy}/><button onClick={()=>callRpc("place_bid")} disabled={isDemo||isScheduled||busy}>{isDemo?"Sample listing":busy?"Please wait":"Place bid"}</button></div>{buyNowPrice&&<button className="buy-now-button" onClick={()=>callRpc("buy_now")} disabled={isDemo||isScheduled||busy}>Buy Now for {peso(buyNowPrice)}</button>}{message&&<div className="form-message" role="status">{message}</div>}</>;
 }
