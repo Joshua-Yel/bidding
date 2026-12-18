@@ -23,6 +23,26 @@ begin
   end if;
 
   if v_owner <> v_actor and coalesce(auth.jwt()->'app_metadata'->>'role','') <> 'admin' then
+    -- Buyer transaction RPCs legitimately adjust inventory or close the
+    -- listing after creating the buyer's pending order. Permit only those
+    -- state transitions; ordinary seller listing edits remain owner-only.
+    if tg_op = 'UPDATE' and (
+      exists (
+        select 1 from public.orders o
+        where o.listing_id = old.id
+          and o.buyer_id = v_actor
+          and o.status = 'PENDING_PAYMENT'
+      )
+      or exists (
+        select 1 from public.auctions a
+        where a.listing_id = old.id
+          and a.winner_id = v_actor
+          and a.status = 'AWAITING_PAYMENT'
+      )
+    ) then
+      return new;
+    end if;
+
     raise exception 'You can only manage your own listing';
   end if;
 
