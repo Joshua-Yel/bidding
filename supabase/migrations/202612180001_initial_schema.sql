@@ -242,7 +242,7 @@ declare
   v_user uuid := auth.uid();
   v_auction public.auctions%rowtype;
   v_seller uuid;
-  v_now timestamptz := clock_timestamp();
+  v_now timestamptz;
   v_bid_id uuid;
   v_new_end timestamptz;
   v_reserve_met boolean;
@@ -253,6 +253,7 @@ begin
 
   select * into v_auction from public.auctions where id=p_auction_id for update;
   if not found then raise exception 'Auction not found'; end if;
+  v_now := clock_timestamp();
 
   select seller_id into v_seller from public.listings where id=v_auction.listing_id;
   if v_seller = v_user then raise exception 'You cannot bid on your own listing'; end if;
@@ -318,12 +319,17 @@ declare
   v_user uuid := auth.uid();
   v_a public.auctions%rowtype;
   v_l public.listings%rowtype;
-  v_now timestamptz := clock_timestamp();
+  v_now timestamptz;
   v_order uuid;
+  v_cached jsonb;
 begin
   if v_user is null then raise exception 'Authentication required'; end if;
+  if p_idempotency_key is null then raise exception 'Idempotency key required'; end if;
+  select result into v_cached from public.idempotency_records where user_id=v_user and idempotency_key=p_idempotency_key and operation='BUY_NOW';
+  if v_cached is not null then return v_cached; end if;
   select * into v_a from public.auctions where id=p_auction_id for update;
   if not found then raise exception 'Auction not found'; end if;
+  v_now := clock_timestamp();
   select * into v_l from public.listings where id=v_a.listing_id;
   if v_l.seller_id=v_user then raise exception 'You cannot buy your own listing'; end if;
   if v_a.status <> 'ACTIVE' or v_now >= v_a.ends_at then raise exception 'Buy Now is no longer available'; end if;
@@ -337,7 +343,9 @@ begin
   update public.listings set status='SOLD',updated_at=v_now where id=v_l.id;
   insert into public.auction_events(auction_id,actor_id,event_type,metadata,idempotency_key)
   values(v_a.id,v_user,'BUY_NOW_COMPLETED',jsonb_build_object('order_id',v_order),p_idempotency_key);
-  return jsonb_build_object('success',true,'orderId',v_order);
+  v_cached := jsonb_build_object('success',true,'orderId',v_order);
+  insert into public.idempotency_records(user_id,idempotency_key,operation,result) values(v_user,p_idempotency_key,'BUY_NOW',v_cached);
+  return v_cached;
 end;
 $$;
 
@@ -368,17 +376,19 @@ create policy "Owners can update own drafts" on public.listings for update to au
 create policy "Public can read listing images" on public.listing_images for select using (exists(select 1 from public.listings l where l.id=listing_id and l.status in ('ACTIVE','SCHEDULED','ENDED','SOLD','UNSOLD')));
 create policy "Users can read public seller profiles" on public.seller_profiles for select using (true);
 create policy "Users can manage own seller profile" on public.seller_profiles for all to authenticated using (user_id=auth.uid()) with check (user_id=auth.uid());
-create policy "Profiles are publicly readable" on public.profiles for select using (true);
+revoke select on public.profiles from anon,authenticated;
+grant select(id,display_name,username,avatar_path,account_status,created_at) on public.profiles to anon,authenticated;
 create policy "Users update own profile" on public.profiles for update to authenticated using (id=auth.uid()) with check (id=auth.uid());
-create policy "Public can read auction projections" on public.auctions for select using (true);
-create policy "Public can read bid history" on public.bids for select using (true);
-create policy "Public can read auction events" on public.auction_events for select using (true);
+revoke select on public.auctions from anon,authenticated;
+grant select(id,listing_id,status,starting_price_minor,current_price_minor,min_increment_minor,buy_now_price_minor,buy_now_policy,starts_at,ends_at,bid_count,bidder_count,extension_count,version,created_at,updated_at) on public.auctions to anon,authenticated;
+revoke select on public.bids from anon,authenticated;
+revoke select on public.auction_events from anon,authenticated;
 create policy "Buyers and sellers read their orders" on public.orders for select to authenticated using (buyer_id=auth.uid() or seller_id=auth.uid());
 create policy "Users manage own watchlist" on public.watchlists for all to authenticated using (user_id=auth.uid()) with check (user_id=auth.uid());
 create policy "Public can read visible questions" on public.listing_questions for select using (is_hidden=false);
 create policy "Signed-in users ask questions" on public.listing_questions for insert to authenticated with check (author_id=auth.uid());
 create policy "Public can read answers" on public.listing_answers for select using (true);
-create policy "Conversation members can view membership" on public.conversation_members for select to authenticated using (user_id=auth.uid() or exists(select 1 from public.conversation_members m where m.conversation_id=conversation_id and m.user_id=auth.uid()));
+create policy "Users can view their own conversation memberships" on public.conversation_members for select to authenticated using (user_id=auth.uid());
 create policy "Members read conversations" on public.conversations for select to authenticated using (exists(select 1 from public.conversation_members m where m.conversation_id=id and m.user_id=auth.uid()));
 create policy "Members read messages" on public.messages for select to authenticated using (exists(select 1 from public.conversation_members m where m.conversation_id=conversation_id and m.user_id=auth.uid()));
 create policy "Members send messages" on public.messages for insert to authenticated with check (sender_id=auth.uid() and exists(select 1 from public.conversation_members m where m.conversation_id=conversation_id and m.user_id=auth.uid()));
@@ -405,3 +415,7 @@ as $$
   ) from public.auctions a where a.id=p_auction_id;
 $$;
 grant execute on function public.get_public_auction(uuid) to anon,authenticated;
+
+create view public.public_bid_history with (security_barrier=true) as
+  select auction_id, amount_minor, accepted_at from public.bids;
+grant select on public.public_bid_history to anon,authenticated;
