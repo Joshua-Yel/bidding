@@ -112,7 +112,8 @@ create table public.auctions (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   check (ends_at > starts_at),
-  check ((buy_now_policy = 'UNTIL_RESERVE_MET' and reserve_price_minor is not null) or buy_now_policy is distinct from 'UNTIL_RESERVE_MET')
+  check ((buy_now_policy = 'UNTIL_RESERVE_MET' and reserve_price_minor is not null) or buy_now_policy is distinct from 'UNTIL_RESERVE_MET'),
+  check ((buy_now_price_minor is null and buy_now_policy is null) or (buy_now_price_minor is not null and buy_now_policy is not null))
 );
 
 create table public.bids (
@@ -698,7 +699,8 @@ begin
   if coalesce((p_auction->>'starting_price_minor')::bigint,0)<=0 or coalesce((p_auction->>'min_increment_minor')::bigint,0)<=0 then raise exception 'Starting price and bid increment must be greater than zero'; end if;
   if (p_auction->>'min_increment_minor')::bigint < (select minimum_bid_increment_minor from public.platform_settings where id=true) then raise exception 'Bid increment is below the platform minimum'; end if;
   if v_type='AUCTION_WITH_BUY_NOW' and coalesce((p_auction->>'buy_now_price_minor')::bigint,0)<=0 then raise exception 'Enter a Buy Now price'; end if;
-  if v_type='AUCTION' and p_auction ? 'buy_now_policy' then raise exception 'Buy Now is not enabled for this listing'; end if;
+  if v_type='AUCTION_WITH_BUY_NOW' and coalesce(p_auction->>'buy_now_policy','')='' then raise exception 'Choose when Buy Now is available'; end if;
+  if v_type='AUCTION' and (p_auction ? 'buy_now_policy' or p_auction ? 'buy_now_price_minor') then raise exception 'Buy Now is not enabled for this listing'; end if;
 
   v_status := 'PENDING_REVIEW';
   v_auction_status := 'SCHEDULED';
