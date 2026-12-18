@@ -19,7 +19,7 @@ Deno.serve(async (request) => {
   if (activated.error) return Response.json({ error: activated.error.message }, { status: 500 });
 
   const now = new Date().toISOString();
-  const due = await supabase.from("auctions").select("id").eq("status", "ACTIVE").lte("ends_at", now).limit(100);
+  const due = await supabase.from("auctions").select("id").eq("status", "ACTIVE").lte("ends_at", now).order("ends_at", { ascending: true }).limit(100);
   if (due.error) return Response.json({ error: due.error.message }, { status: 500 });
 
   const results = [];

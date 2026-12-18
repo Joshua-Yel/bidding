@@ -1,4 +1,7 @@
 -- Seller workspace actions and private image visibility.
+-- Drop/recreate keeps this migration safe when its schema was previously applied
+-- manually but its version was not recorded in supabase_migrations.schema_migrations.
+drop policy if exists "Owners can read their listing images" on public.listing_images;
 create policy "Owners can read their listing images" on public.listing_images for select to authenticated
 using (exists(select 1 from public.listings l where l.id=listing_id and l.seller_id=auth.uid()));
 

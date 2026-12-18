@@ -1,0 +1,196 @@
+-- Run with: supabase test db
+-- Fixtures and all mutations are rolled back at the end of this file.
+begin;
+
+create extension if not exists pgtap with schema extensions;
+select extensions.plan(9);
+
+-- Isolated users and category for the transaction tests.
+insert into auth.users (
+  id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+) values
+(
+  '00000000-0000-4000-8000-000000000011',
+  'authenticated', 'authenticated', 'auction-seller-test@example.invalid', '',
+  now(), '{"provider":"email","providers":["email"]}', '{"full_name":"Auction test seller"}', now(), now()
+),
+(
+  '00000000-0000-4000-8000-000000000012',
+  'authenticated', 'authenticated', 'auction-buyer-test@example.invalid', '',
+  now(), '{"provider":"email","providers":["email"]}', '{"full_name":"Auction test buyer"}', now(), now()
+),
+(
+  '00000000-0000-4000-8000-000000000013',
+  'authenticated', 'authenticated', 'auction-restricted-test@example.invalid', '',
+  now(), '{"provider":"email","providers":["email"]}', '{"full_name":"Restricted test buyer"}', now(), now()
+);
+
+update public.profiles
+set account_status = 'SUSPENDED'
+where id = '00000000-0000-4000-8000-000000000013';
+
+insert into public.categories(id, name, slug)
+values ('00000000-0000-4000-8000-000000000021', 'Auction test category', 'auction-test-category');
+
+-- A scheduled auction whose complete window elapsed while the worker was down.
+insert into public.listings(
+  id, seller_id, category_id, listing_type, status, title, slug,
+  description, condition, quantity, location_city, shipping_details
+) values (
+  '00000000-0000-4000-8000-000000000031',
+  '00000000-0000-4000-8000-000000000011',
+  '00000000-0000-4000-8000-000000000021',
+  'AUCTION', 'SCHEDULED', 'Overdue scheduled test auction', 'overdue-scheduled-test-auction',
+  'A sufficiently detailed description for the overdue auction test fixture.',
+  'USED', 1, 'Quezon City', 'Test shipping arrangement'
+);
+
+insert into public.auctions(
+  id, listing_id, status, starting_price_minor, current_price_minor,
+  min_increment_minor, starts_at, ends_at
+) values (
+  '00000000-0000-4000-8000-000000000041',
+  '00000000-0000-4000-8000-000000000031',
+  'SCHEDULED', 10000, 10000, 1000,
+  now() - interval '2 days', now() - interval '1 day'
+);
+
+select set_config('request.jwt.claim.role', 'service_role', true);
+select public.activate_due_auctions();
+
+select extensions.is(
+  (select status::text from public.auctions where id = '00000000-0000-4000-8000-000000000041'),
+  'ACTIVE',
+  'Overdue scheduled auction is activated for recovery'
+);
+select public.settle_auction('00000000-0000-4000-8000-000000000041');
+select extensions.is(
+  (select status::text from public.auctions where id = '00000000-0000-4000-8000-000000000041'),
+  'NO_SALE',
+  'Recovered overdue auction is settled in the same worker pass'
+);
+
+-- A winner who missed the payment deadline; relisting must create a clean
+-- auction while preserving the original auction and its bid history.
+insert into public.listings(
+  id, seller_id, category_id, listing_type, status, title, slug,
+  description, condition, quantity, location_city, shipping_details
+) values (
+  '00000000-0000-4000-8000-000000000032',
+  '00000000-0000-4000-8000-000000000011',
+  '00000000-0000-4000-8000-000000000021',
+  'AUCTION', 'ENDED', 'Nonpayment relist test item', 'nonpayment-relist-test-item',
+  'A sufficiently detailed description for the nonpayment relist test fixture.',
+  'USED', 1, 'Quezon City', 'Test shipping arrangement'
+);
+
+insert into public.listing_images(listing_id, storage_path, alt_text, sort_order)
+values (
+  '00000000-0000-4000-8000-000000000032',
+  'test-fixtures/relist-cover.jpg', 'Test cover', 0
+);
+
+insert into public.auctions(
+  id, listing_id, status, starting_price_minor, current_price_minor,
+  min_increment_minor, starts_at, ends_at, winner_id
+) values (
+  '00000000-0000-4000-8000-000000000042',
+  '00000000-0000-4000-8000-000000000032',
+  'AWAITING_PAYMENT', 10000, 15000, 1000,
+  now() - interval '2 days', now() - interval '1 day',
+  '00000000-0000-4000-8000-000000000012'
+);
+
+insert into public.orders(
+  id, listing_id, auction_id, buyer_id, seller_id, item_subtotal_minor, payment_due_at
+) values (
+  '00000000-0000-4000-8000-000000000052',
+  '00000000-0000-4000-8000-000000000032',
+  '00000000-0000-4000-8000-000000000042',
+  '00000000-0000-4000-8000-000000000012',
+  '00000000-0000-4000-8000-000000000011',
+  15000, now() - interval '1 hour'
+);
+
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000011', true);
+select set_config('request.jwt.claim.role', 'authenticated', true);
+create temporary table relist_test_result as
+select public.select_nonpayment_resolution(
+  '00000000-0000-4000-8000-000000000042',
+  'RELIST'
+) as result;
+
+select extensions.ok(
+  (select (result->>'success')::boolean from relist_test_result),
+  'Seller relist resolution succeeds after payment expiry'
+);
+select extensions.is(
+  (select l.status::text from public.listings l where l.id = (select (result->>'newListingId')::uuid from relist_test_result)),
+  'ACTIVE',
+  'Relist creates a new active listing'
+);
+select extensions.is(
+  (select a.status::text from public.auctions a where a.id = (select (result->>'newAuctionId')::uuid from relist_test_result)),
+  'ACTIVE',
+  'Relist creates a fresh active auction'
+);
+select extensions.is(
+  (select status::text from public.auctions where id = '00000000-0000-4000-8000-000000000042'),
+  'NO_SALE',
+  'Original auction remains closed and its history is preserved'
+);
+
+-- A valid buyer purchase must still be allowed to decrement inventory
+-- through the listing guard's narrowly-scoped transaction exception.
+insert into public.listings(
+  id, seller_id, category_id, listing_type, status, title, slug,
+  description, condition, quantity, location_city, shipping_details,
+  fixed_price_minor, offer_enabled
+) values (
+  '00000000-0000-4000-8000-000000000033',
+  '00000000-0000-4000-8000-000000000011',
+  '00000000-0000-4000-8000-000000000021',
+  'FIXED_PRICE', 'ACTIVE', 'Fixed price transaction test item', 'fixed-price-transaction-test-item',
+  'A sufficiently detailed description for the fixed price test fixture.',
+  'USED', 2, 'Quezon City', 'Test shipping arrangement', 10000, true
+);
+
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000012', true);
+select set_config('request.jwt.claim.role', 'authenticated', true);
+select public.purchase_fixed_price_listing(
+  '00000000-0000-4000-8000-000000000033',
+  1,
+  '00000000-0000-4000-8000-000000000062'
+);
+select extensions.is(
+  (select quantity from public.listings where id = '00000000-0000-4000-8000-000000000033'),
+  1,
+  'Valid fixed-price buyer transaction can decrement listing inventory'
+);
+select extensions.ok(
+  exists (
+    select 1
+    from public.orders o
+    join public.listing_snapshots s on s.order_id = o.id
+    where o.listing_id = '00000000-0000-4000-8000-000000000033'
+      and o.buyer_id = '00000000-0000-4000-8000-000000000012'
+  ),
+  'Order snapshot is written after the order row is created'
+);
+
+-- A suspended account must not be able to submit a new offer.
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000013', true);
+select extensions.throws_ok(
+  $$select public.submit_offer(
+    '00000000-0000-4000-8000-000000000033',
+    5000,
+    '00000000-0000-4000-8000-000000000063'
+  )$$,
+  'P0001',
+  'Your account is not eligible to make offers',
+  'Suspended account cannot submit an offer'
+);
+
+select * from extensions.finish();
+rollback;
