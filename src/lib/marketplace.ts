@@ -34,7 +34,7 @@ function mapRow(row: Row, client: Awaited<ReturnType<typeof createClient>>): Lis
     category: String(category?.name ?? "Other permitted items"),
     condition: row.condition as Listing["condition"],
     type,
-    image: image ?? "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=900&q=80",
+    image: image ?? "/images/products/watch.svg",
     location: String(row.location_city ?? ""),
     seller: String(sellerProfile?.store_name ?? profile?.display_name ?? "Marketplace seller"),
     sellerVerified: ["IDENTITY","BUSINESS"].includes(String(sellerProfile?.verification_level ?? "")),
