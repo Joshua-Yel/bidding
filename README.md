@@ -1,12 +1,19 @@
 # Philippine Bidding Platform
 
-An auction-first marketplace for the Philippines. The temporary “BID.” wordmark and visual tokens are placeholders. The PRD explicitly leaves the consumer brand name and final visual identity open.
+A Philippine auction-first marketplace for individuals and businesses to list permitted products through timed auctions or fixed-price purchase. Buyers can bid, use seller-configured Buy Now, make offers on fixed-price listings, message sellers, and track orders.
 
-## Product identity\nThe PRD defines the product personality and suggested tagline (“Buy. Bid. Win.”), but does not specify exact color values or typefaces. The current restrained warm-neutral palette and clay accent are temporary implementation tokens, not approved brand colors. Replace them when the final visual identity is decided.\n\n## Stack
+The temporary “BID.” wordmark and visual tokens are placeholders. The PRD explicitly leaves the consumer brand name and final visual identity open.
+
+## Product identity
+The PRD defines the product personality and suggested tagline (“Buy. Bid. Win.”), but does not specify exact color values or typefaces. The current restrained warm-neutral palette and clay accent are temporary implementation tokens, not approved brand colors. Replace them when the final visual identity is decided.
+
+## Stack
 - Next.js App Router, TypeScript
-- Tailwind CSS
+- Tailwind CSS v4 and custom CSS components
 - Supabase Auth, PostgreSQL, RLS, Storage and Realtime
-- PostgreSQL RPC functions for bids, Buy Now and settlement
+- PostgreSQL RPC functions for bids, Buy Now, purchases, offers, settlement and non-payment resolution
+- Supabase Edge Function for scheduled auction processing
+- Vercel deployment target
 
 ## Local development
 1. Install Node.js 20.9+.
@@ -17,10 +24,35 @@ An auction-first marketplace for the Philippines. The temporary “BID.” wordm
 Without Supabase credentials, public pages use clearly identified local demonstration data. Authentication and transactional actions require a configured Supabase project.
 
 ## Supabase setup
-Apply migrations in `supabase/migrations` in filename order, then run the seed SQL in `supabase/seed.sql`. Enable Realtime for the public auction projection only after reviewing the migration and RLS policies.
+1. Create a Supabase project and configure email authentication.
+2. Link the CLI to the project: `supabase link --project-ref <project-ref>`.
+3. Apply the SQL migration: `supabase db push`.
+4. Run `supabase/seed.sql` against the project to seed categories and storage buckets/policies.
+5. Deploy the scheduled worker: `supabase functions deploy process-auctions`.
+6. Set function secrets:
+   - `supabase secrets set AUCTION_CRON_SECRET=<long-random-secret>`
+   - Supabase supplies `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to deployed Edge Functions.
+7. Invoke `process-auctions` from Supabase Cron or an external scheduler at least once per minute with the header `x-auction-cron-secret: <secret>`.
+8. Add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` to `.env.local` and your Vercel project.
+9. To access listing moderation, set the administrator user's Supabase Auth **app_metadata** role to `admin`. Do not use user-editable `user_metadata` for admin authorization.
 
-## Current implementation boundaries\n- Payment provider, webhooks, refunds, seller payouts, fee collection and escrow-like handling are not integrated. Order creation is present, but an order is not considered paid.\n- Seller verification tiers and phone verification are not fully implemented.\n- Notifications, reviews, disputes, reporting, rate limits, fraud controls, audit dashboards and production monitoring remain incomplete.\n- The 24-hour payment deadline, 120-second anti-sniping window and offer expiry are proposed defaults and must be configurable/approved before production.\n- The schema has not been applied to a live Supabase project as part of this build.\n\n## Important
+The worker activates scheduled auctions, settles expired auctions, and releases expired fixed-price inventory reservations.
+
+## Important security rules
 - Never put a Supabase service-role key in browser code.
 - Do not write bids or auction prices directly from the client.
-- The `place_bid` and `buy_now` RPC functions are the only supported transaction entry points.
-- Payment provider integration is intentionally not faked. Checkout remains a clearly marked integration boundary until a provider and payout model are selected.
+- The `place_bid`, `buy_now`, purchase, offer and settlement RPC functions are the supported transaction entry points.
+- Reserve prices and bidder identities are not exposed in public auction projections.
+- Private verification and dispute evidence must remain in private Storage buckets.
+- Payment status must only be changed by trusted provider webhook processing; a browser redirect is not proof of payment.
+
+## Current implementation boundaries
+- Payment provider, authenticated webhooks, refunds, seller payouts, fee collection and escrow-like handling are not integrated. Order creation exists, but an order is not considered paid.
+- Seller verification tiers and phone verification are not fully implemented.
+- Notifications, reviews, disputes UI, reporting workflows, rate limits, fraud controls, audit dashboards and production monitoring remain incomplete.
+- The 24-hour payment deadline, 24-hour successor response deadline, 48-hour offer expiry, 120-second anti-sniping window and 120-second extension are configurable proposed defaults, not final approved policy.
+- The exact platform bid-increment floor is configurable in `platform_settings`; the initial seed value is ₱10.
+- The schema has not been applied to a live Supabase project as part of this build, and the application has not yet been connected to a live payment provider.
+
+## Verification
+GitHub Actions runs TypeScript checks, ESLint and a production Next.js build on each push. Database migration execution and responsive visual QA still need to be run against a configured Supabase environment and browser.
