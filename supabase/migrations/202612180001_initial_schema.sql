@@ -735,6 +735,8 @@ begin
   insert into public.orders(listing_id,buyer_id,seller_id,item_subtotal_minor,payment_due_at)
   values(v_listing.id,v_user,v_listing.seller_id,v_total,clock_timestamp()+make_interval(hours => v_settings.winner_payment_hours)) returning id into v_order;
   update public.listings set quantity=quantity-p_quantity,status=case when quantity-p_quantity=0 then 'SOLD'::public.listing_status else status end,updated_at=clock_timestamp() where id=v_listing.id;
+  insert into public.inventory_reservations(listing_id,buyer_id,order_id,quantity,expires_at)
+  select v_listing.id,v_user,v_order,p_quantity,payment_due_at from public.orders where id=v_order;
   v_cached:=jsonb_build_object('success',true,'orderId',v_order,'totalMinor',v_total);
   insert into public.idempotency_records(user_id,idempotency_key,operation,result) values(v_user,p_idempotency_key,'FIXED_PURCHASE',v_cached);
   return v_cached;
@@ -790,6 +792,8 @@ begin
     insert into public.orders(listing_id,buyer_id,seller_id,item_subtotal_minor,payment_due_at)
     values(v_listing.id,v_offer.buyer_id,v_offer.seller_id,v_offer.amount_minor,clock_timestamp()+make_interval(hours => v_settings.winner_payment_hours)) returning id into v_order;
     update public.listings set quantity=quantity-1,status=case when quantity=1 then 'SOLD'::public.listing_status else status end,updated_at=clock_timestamp() where id=v_listing.id;
+    insert into public.inventory_reservations(listing_id,buyer_id,order_id,quantity,expires_at)
+    select v_listing.id,v_offer.buyer_id,v_order,1,payment_due_at from public.orders where id=v_order;
     update public.offers set status='CONVERTED_TO_ORDER',order_id=v_order where id=p_offer_id;
     insert into public.offer_events(offer_id,actor_id,action,amount_minor) values(p_offer_id,v_user,'ACCEPTED',v_offer.amount_minor);
     return jsonb_build_object('success',true,'status','CONVERTED_TO_ORDER','orderId',v_order);
@@ -1064,6 +1068,25 @@ end;
 $$;
 create trigger orders_capture_listing_snapshot before insert on public.orders
 for each row execute function public.capture_order_listing_snapshot();
+
+
+create or replace function public.release_expired_inventory_reservations()
+returns integer language plpgsql security definer set search_path=public
+as $
+declare v_res public.inventory_reservations%rowtype; v_count integer:=0; v_now timestamptz:=clock_timestamp();
+begin
+ if auth.role()<>'service_role' then raise exception 'Service role required'; end if;
+ for v_res in select * from public.inventory_reservations where status='ACTIVE' and expires_at<=v_now for update skip locked loop
+   update public.orders set status='PAYMENT_EXPIRED',updated_at=v_now where id=v_res.order_id and status='PENDING_PAYMENT';
+   update public.listings set quantity=quantity+v_res.quantity,status=case when status='SOLD' then 'ACTIVE'::public.listing_status else status end,updated_at=v_now where id=v_res.listing_id;
+   update public.inventory_reservations set status='EXPIRED' where id=v_res.id;
+   v_count:=v_count+1;
+ end loop;
+ return v_count;
+end;
+$;
+revoke all on function public.release_expired_inventory_reservations() from public;
+grant execute on function public.release_expired_inventory_reservations() to service_role;
 
 create or replace function public.get_public_auction(p_auction_id uuid)
 returns jsonb language sql stable security definer set search_path=public
