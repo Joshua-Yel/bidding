@@ -8,7 +8,7 @@ export function SiteHeader() {
   const [open, setOpen] = useState(false);
   return <header className="site-header">
     <div className="header-main page-shell">
-      <Link href="/" className="wordmark" aria-label="Bidwell home"><span className="wordmark-mark"><Gavel size={19} strokeWidth={1.8}/></span><span>bidwell</span></Link>
+      <Link href="/" className="wordmark" aria-label="Marketplace home"><span className="wordmark-mark"><Gavel size={19} strokeWidth={1.8}/></span><span>BID.</span></Link>
       <form action="/search" className="header-search"><Search size={18}/><input name="q" placeholder="Search products, brands and categories" aria-label="Search marketplace"/><button type="submit">Search</button></form>
       <nav className="header-actions" aria-label="Main navigation">
         <Link href="/watchlist"><Heart size={18}/> <span>Watchlist</span></Link>
