@@ -17,9 +17,9 @@ export const categories = [
   { name: "Electronics", count: 248, slug: "electronics" },
   { name: "Fashion", count: 186, slug: "fashion" },
   { name: "Home & Living", count: 132, slug: "home-living" },
-  { name: "Collectibles", count: 94, slug: "collectibles" },
+  { name: "Collectibles & Hobbies", count: 94, slug: "collectibles-hobbies" },
   { name: "Sports & Outdoors", count: 76, slug: "sports-outdoors" },
-  { name: "Automotive", count: 63, slug: "automotive" },
-  { name: "Books & Media", count: 51, slug: "books-media" },
+  { name: "Automotive & Mobility", count: 63, slug: "automotive-mobility" },
+  { name: "Books, Media & Learning", count: 51, slug: "books-media-learning" },
   { name: "Business & Industrial", count: 39, slug: "business-industrial" }
 ];
