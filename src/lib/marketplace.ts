@@ -1,4 +1,5 @@
 import { demoListings } from "@/lib/demo-data";
+import { mockListings } from "@/data/mockListings";
 import { createClient } from "@/lib/supabase/server";
 import type { Listing } from "@/lib/types";
 
@@ -65,5 +66,5 @@ export async function getListings(): Promise<Listing[]> {
 
 export async function getListingBySlug(slug: string): Promise<Listing | undefined> {
   const listings = await getListings();
-  return listings.find(item => item.slug === slug);
+  return listings.find(item => item.slug === slug) ?? mockListings.find(item => item.slug === slug) ? ({ ...(listings.find(item => item.slug === slug) ?? mockListings.find(item => item.slug === slug)!), isDemo: !listings.some(item => item.slug === slug) } as Listing) : undefined;
 }
