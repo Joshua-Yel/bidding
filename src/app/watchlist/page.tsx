@@ -1,0 +1,2 @@
+import Link from "next/link";
+export default function WatchlistPage(){return <main className="page-shell"><div className="page-heading"><span className="eyebrow">YOUR SAVED ITEMS</span><h1>Watchlist</h1><p>Keep track of listings you may want to bid on or buy.</p></div><div className="empty-state">Sign in to view and manage your watchlist.<p><Link className="button button-dark" href="/login">Sign in</Link></p></div></main>}
