@@ -51,6 +51,9 @@ insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
 values('listing-images','listing-images',true,8388608,array['image/jpeg','image/png','image/webp'])
 on conflict(id) do nothing;
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
+values('private-dispute-evidence','private-dispute-evidence',false,10485760,array['image/jpeg','image/png','image/webp','application/pdf'])
+on conflict(id) do nothing;
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
 values('private-verification','private-verification',false,10485760,array['image/jpeg','image/png','application/pdf'])
 on conflict(id) do nothing;
 
@@ -59,3 +62,6 @@ create policy "Authenticated users upload listing images" on storage.objects for
 create policy "Users manage own listing images" on storage.objects for delete to authenticated using (bucket_id='listing-images' and (storage.foldername(name))[1]=auth.uid()::text);
 create policy "Users read own verification files" on storage.objects for select to authenticated using (bucket_id='private-verification' and (storage.foldername(name))[1]=auth.uid()::text);
 create policy "Users upload own verification files" on storage.objects for insert to authenticated with check (bucket_id='private-verification' and (storage.foldername(name))[1]=auth.uid()::text);
+
+create policy "Users read own dispute evidence files" on storage.objects for select to authenticated using (bucket_id='private-dispute-evidence' and (storage.foldername(name))[1]=auth.uid()::text);
+create policy "Users upload own dispute evidence files" on storage.objects for insert to authenticated with check (bucket_id='private-dispute-evidence' and (storage.foldername(name))[1]=auth.uid()::text);
