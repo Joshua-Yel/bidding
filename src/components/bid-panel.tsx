@@ -9,6 +9,8 @@ export function BidPanel({listingId,currentPrice,minIncrement,buyNowPrice,isDemo
   useEffect(()=>{setAmount(String(currentPrice+minIncrement));},[currentPrice,minIncrement]);
   async function callRpc(name:"place_bid"|"buy_now"){
     if(isDemo){setMessage("This is a sample listing. Live transactions are not enabled.");return;}if(isScheduled){setMessage("Bidding opens when the scheduled auction starts.");return;}
+    if(name==="buy_now"&&!window.confirm(`Buy this item now for ${peso(buyNowPrice??0)}?`))return;
+    if(name==="place_bid"&&!window.confirm(`Submit a bid of ${peso(Number(amount))}?`))return;
     setBusy(true);setMessage("");
     try{
       const {createClient}=await import("@/lib/supabase/client");
