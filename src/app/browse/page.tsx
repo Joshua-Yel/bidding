@@ -17,7 +17,7 @@ export default async function BrowsePage({ searchParams }: { searchParams: Promi
   if(params.sort==="price") items=[...items].sort((a,b)=>a.currentPrice-b.currentPrice);
   return <main className="page-shell">
     <div className="page-heading"><span className="eyebrow">THE MARKETPLACE</span><h1>{q ? `Results for “${q}”` : "Browse all listings"}</h1><p>Find something useful, unusual, or worth bidding on.</p></div>
-    <BrowseFilterControls q={q} type={params.type} category={params.category} condition={params.condition} sort={params.sort} categories={categories} itemCount={items.length}>
+    <BrowseFilterControls key={[q,params.type??"",params.category??"",params.condition??"",params.sort??""].join("|")} q={q} type={params.type} category={params.category} condition={params.condition} sort={params.sort} categories={categories} itemCount={items.length}>
       {items.length ? <div className="browse-grid">{items.map(item=><ListingCard key={item.id} listing={item}/>)}</div> : <div className="empty-state">No listings match those filters. Try another search.</div>}
     </BrowseFilterControls>
   </main>;
