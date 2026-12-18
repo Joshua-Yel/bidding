@@ -1,8 +1,9 @@
 "use client";
 import { useEffect,useState } from "react";
 import { peso } from "@/lib/types";
+import Link from "next/link";
 
-export function BidPanel({listingId,currentPrice,minIncrement,buyNowPrice,isDemo,isScheduled}:{listingId:string;currentPrice:number;minIncrement:number;buyNowPrice?:number;isDemo?:boolean;isScheduled?:boolean}) {
+export function BidPanel({listingId,currentPrice,minIncrement,buyNowPrice,isDemo,isScheduled,isAuthenticated}:{listingId:string;currentPrice:number;minIncrement:number;buyNowPrice?:number;isDemo?:boolean;isScheduled?:boolean;isAuthenticated:boolean}) {
   const [amount,setAmount]=useState(String(currentPrice+minIncrement));
   const [message,setMessage]=useState("");
   const [busy,setBusy]=useState(false);
@@ -16,7 +17,7 @@ export function BidPanel({listingId,currentPrice,minIncrement,buyNowPrice,isDemo
       const {createClient}=await import("@/lib/supabase/client");
       const supabase=createClient();
       const {data:{user}}=await supabase.auth.getUser();
-      if(!user){setMessage("Sign in before placing a bid.");return;}
+      if(!user){window.location.href="/login";return;}
       const args=name==="place_bid"?{p_auction_id:listingId,p_amount_minor:Math.round(Number(amount)*100),p_idempotency_key:crypto.randomUUID()}:{p_auction_id:listingId,p_idempotency_key:crypto.randomUUID()};
       const {error}=await supabase.rpc(name,args);
       if(error)throw error;
@@ -24,5 +25,6 @@ export function BidPanel({listingId,currentPrice,minIncrement,buyNowPrice,isDemo
     }catch(e){setMessage(e instanceof Error?e.message:"Unable to complete this action.");}
     finally{setBusy(false);}
   }
+  if (!isAuthenticated) return <div className="auth-action-group"><Link className="button button-dark" href="/login">Sign in to bid</Link>{buyNowPrice && <Link className="button button-outline" href="/login">Sign in to buy now</Link>}</div>;
   return <><div className="bid-form"><input type="number" min={currentPrice+minIncrement} step="1" value={amount} onChange={e=>setAmount(e.target.value)} aria-label="Your bid in Philippine pesos" disabled={isDemo||isScheduled||busy}/><button onClick={()=>callRpc("place_bid")} disabled={isDemo||isScheduled||busy}>{isDemo?"Sample listing":busy?"Please wait":"Place bid"}</button></div>{buyNowPrice&&<button className="buy-now-button" onClick={()=>callRpc("buy_now")} disabled={isDemo||isScheduled||busy}>Buy Now for {peso(buyNowPrice)}</button>}{message&&<div className="form-message" role="status">{message}</div>}</>;
 }
