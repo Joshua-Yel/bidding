@@ -801,6 +801,44 @@ $;
 create trigger auctions_broadcast_update after update on public.auctions
 for each row execute function public.broadcast_auction_update();
 
+
+create or replace function public.start_conversation(p_listing_id uuid)
+returns uuid language plpgsql security definer set search_path=public
+as $
+declare v_user uuid:=auth.uid(); v_seller uuid; v_conversation uuid;
+begin
+ if v_user is null then raise exception 'Authentication required'; end if;
+ select seller_id into v_seller from public.listings where id=p_listing_id and status in ('ACTIVE','SCHEDULED') for update;
+ if not found then raise exception 'Listing is unavailable'; end if;
+ if v_seller=v_user then raise exception 'You cannot message yourself'; end if;
+ select c.id into v_conversation from public.conversations c
+ join public.conversation_members buyer on buyer.conversation_id=c.id and buyer.user_id=v_user
+ join public.conversation_members seller on seller.conversation_id=c.id and seller.user_id=v_seller
+ where c.listing_id=p_listing_id limit 1;
+ if v_conversation is not null then return v_conversation; end if;
+ insert into public.conversations(listing_id) values(p_listing_id) returning id into v_conversation;
+ insert into public.conversation_members(conversation_id,user_id) values(v_conversation,v_user),(v_conversation,v_seller);
+ return v_conversation;
+end;
+$;
+create or replace function public.answer_listing_question(p_question_id uuid,p_answer text)
+returns uuid language plpgsql security definer set search_path=public
+as $
+declare v_user uuid:=auth.uid(); v_listing uuid; v_seller uuid; v_answer uuid;
+begin
+ if v_user is null then raise exception 'Authentication required'; end if;
+ if length(trim(coalesce(p_answer,''))) not between 1 and 2000 then raise exception 'Answer must be between 1 and 2000 characters'; end if;
+ select q.listing_id,l.seller_id into v_listing,v_seller from public.listing_questions q join public.listings l on l.id=q.listing_id where q.id=p_question_id and not q.is_hidden;
+ if not found or v_seller<>v_user then raise exception 'Only the listing seller can answer'; end if;
+ insert into public.listing_answers(question_id,author_id,answer) values(p_question_id,v_user,trim(p_answer)) returning id into v_answer;
+ return v_answer;
+end;
+$;
+revoke all on function public.start_conversation(uuid) from public;
+grant execute on function public.start_conversation(uuid) to authenticated;
+revoke all on function public.answer_listing_question(uuid,text) from public;
+grant execute on function public.answer_listing_question(uuid,text) to authenticated;
+
 create or replace function public.get_public_auction(p_auction_id uuid)
 returns jsonb language sql stable security definer set search_path=public
 as $$
