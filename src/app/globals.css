@@ -320,3 +320,10 @@ button,input,select,textarea{font-family:inherit}
  .featured-auction{grid-template-columns:40% 1fr}
  .card-price-row strong{font-size:14px}
 }
+
+/* Auction urgency is deliberately sparse: only genuinely close deadlines use brand red. */
+.card-countdown.warning{color:var(--status-warning)}
+.card-countdown.warning svg{color:var(--status-warning)}
+.card-countdown.critical{color:var(--brand-primary);font-weight:800}
+.card-countdown.critical svg{color:var(--brand-primary)}
+.type-label .live-dot{box-shadow:0 0 0 3px #D9381E26}
