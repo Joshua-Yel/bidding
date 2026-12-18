@@ -1,5 +1,6 @@
 "use client";
-import { useEffect,useState } from "react";\nimport { useRouter } from "next/navigation";
+import { useEffect,useState } from "react";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
 type Answer={id:string;answer:string;created_at:string;author_id:string};
