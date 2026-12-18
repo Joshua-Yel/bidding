@@ -13,7 +13,7 @@ export function BrowseFilterControls({q,type,category,condition,sort,categories,
     const values = new FormData(event.currentTarget);
     const params = new URLSearchParams();
     values.forEach((value,key) => { const text=String(value).trim(); if(text) params.set(key,text); });
-    router.push(`/browse${params.size ? `?${params.toString()}` : ""}`);
+    const query=params.toString();\n    router.push(query ? `/browse?${query}` : "/browse");
   }
   return <div className="browse-layout">
     <aside className="filters">
