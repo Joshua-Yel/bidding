@@ -22,9 +22,9 @@ export function SiteHeader() {
       supabase.auth.getUser().then(({ data }) => {
         if (alive) setUser(data.user ? { id: data.user.id, email: data.user.email, name: data.user.user_metadata?.full_name ?? data.user.user_metadata?.name } : null);
       }).catch(() => { if (alive) setUser(null); });
-      const result = supabase.auth.onAuthStateChange((_event, session) => {
+      const result = supabase.auth.onAuthStateChange((event, session) => {
         if (alive) setUser(session?.user ? { id: session.user.id, email: session.user.email, name: session.user.user_metadata?.full_name ?? session.user.user_metadata?.name } : null);
-        router.refresh();
+        if (event === "SIGNED_IN" || event === "SIGNED_OUT" || event === "USER_UPDATED") router.refresh();
       });
       subscription = result.data.subscription;
     } catch { setUser(null); }
