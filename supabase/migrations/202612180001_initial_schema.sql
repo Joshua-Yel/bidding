@@ -8,6 +8,19 @@ create type public.buy_now_policy as enum ('UNTIL_FIRST_BID','UNTIL_RESERVE_MET'
 create type public.order_status as enum ('PENDING_PAYMENT','PAID','PREPARING','SHIPPED','DELIVERED','COMPLETED','CANCELLED','PAYMENT_EXPIRED','DISPUTED');
 create type public.offer_status as enum ('PENDING','ACCEPTED','DECLINED','COUNTERED','EXPIRED','WITHDRAWN','CONVERTED_TO_ORDER');
 
+create table public.platform_settings (
+  id boolean primary key default true check (id=true),
+  winner_payment_hours int not null default 24 check (winner_payment_hours between 1 and 168),
+  successor_response_hours int not null default 24 check (successor_response_hours between 1 and 168),
+  offer_expiry_hours int not null default 48 check (offer_expiry_hours between 1 and 168),
+  anti_sniping_window_seconds int not null default 120 check (anti_sniping_window_seconds between 0 and 3600),
+  anti_sniping_extension_seconds int not null default 120 check (anti_sniping_extension_seconds between 0 and 3600),
+  minimum_bid_increment_minor bigint not null default 1000 check (minimum_bid_increment_minor>0),
+  updated_at timestamptz not null default now()
+);
+insert into public.platform_settings(id) values(true) on conflict(id) do nothing;
+alter table public.platform_settings enable row level security;
+
 create table public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   display_name text not null default 'Marketplace member',
@@ -275,6 +288,7 @@ set search_path = public
 as $$
 declare
   v_user uuid := auth.uid();
+  v_settings public.platform_settings%rowtype;
   v_auction public.auctions%rowtype;
   v_seller uuid;
   v_now timestamptz;
@@ -289,6 +303,7 @@ begin
   select * into v_auction from public.auctions where id=p_auction_id for update;
   if not found then raise exception 'Auction not found'; end if;
   v_now := clock_timestamp();
+  select * into v_settings from public.platform_settings where id=true;
 
   select seller_id into v_seller from public.listings where id=v_auction.listing_id;
   if v_seller = v_user then raise exception 'You cannot bid on your own listing'; end if;
@@ -315,8 +330,8 @@ begin
   returning id into v_bid_id;
 
   v_new_end := v_auction.ends_at;
-  if v_auction.ends_at - v_now <= interval '120 seconds' then
-    v_new_end := v_auction.ends_at + interval '120 seconds';
+  if v_auction.ends_at - v_now <= make_interval(secs => v_settings.anti_sniping_window_seconds) then
+    v_new_end := v_auction.ends_at + make_interval(secs => v_settings.anti_sniping_extension_seconds);
   end if;
   v_reserve_met := v_auction.reserve_price_minor is not null and p_amount_minor >= v_auction.reserve_price_minor;
 
@@ -355,6 +370,7 @@ declare
   v_a public.auctions%rowtype;
   v_l public.listings%rowtype;
   v_now timestamptz;
+  v_settings public.platform_settings%rowtype;
   v_order uuid;
   v_cached jsonb;
 begin
@@ -365,6 +381,7 @@ begin
   select * into v_a from public.auctions where id=p_auction_id for update;
   if not found then raise exception 'Auction not found'; end if;
   v_now := clock_timestamp();
+  select * into v_settings from public.platform_settings where id=true;
   select * into v_l from public.listings where id=v_a.listing_id;
   if v_l.seller_id=v_user then raise exception 'You cannot buy your own listing'; end if;
   if v_a.status <> 'ACTIVE' or v_now >= v_a.ends_at then raise exception 'Buy Now is no longer available'; end if;
@@ -373,7 +390,7 @@ begin
   if v_a.buy_now_policy='UNTIL_FIRST_BID' and v_a.bid_count>0 then raise exception 'Buy Now ended after the first bid'; end if;
   if v_a.buy_now_policy='UNTIL_RESERVE_MET' and v_a.reserve_met_at is not null then raise exception 'Buy Now ended because the reserve was met'; end if;
   insert into public.orders(listing_id,auction_id,buyer_id,seller_id,item_subtotal_minor,payment_due_at)
-  values(v_l.id,v_a.id,v_user,v_l.seller_id,v_a.buy_now_price_minor,v_now+interval '24 hours')
+  values(v_l.id,v_a.id,v_user,v_l.seller_id,v_a.buy_now_price_minor,v_now+make_interval(hours => v_settings.winner_payment_hours))
   returning id into v_order;
   update public.auctions set status='AWAITING_PAYMENT',winner_id=v_user,version=version+1,updated_at=v_now where id=v_a.id;
   update public.listings set status='SOLD',updated_at=v_now where id=v_l.id;
@@ -499,6 +516,7 @@ begin
   v_ends := (p_auction->>'ends_at')::timestamptz;
   if v_ends is null or v_ends<=v_starts then raise exception 'Choose a valid auction end time'; end if;
   if coalesce((p_auction->>'starting_price_minor')::bigint,0)<=0 or coalesce((p_auction->>'min_increment_minor')::bigint,0)<=0 then raise exception 'Starting price and bid increment must be greater than zero'; end if;
+  if (p_auction->>'min_increment_minor')::bigint < (select minimum_bid_increment_minor from public.platform_settings where id=true) then raise exception 'Bid increment is below the platform minimum'; end if;
   if v_type='AUCTION_WITH_BUY_NOW' and coalesce((p_auction->>'buy_now_price_minor')::bigint,0)<=0 then raise exception 'Enter a Buy Now price'; end if;
   if v_type='AUCTION' and p_auction ? 'buy_now_policy' then raise exception 'Buy Now is not enabled for this listing'; end if;
 
@@ -522,10 +540,11 @@ create or replace function public.purchase_fixed_price_listing(p_listing_id uuid
 returns jsonb language plpgsql security definer set search_path=public
 as $
 declare
-  v_user uuid:=auth.uid(); v_listing public.listings%rowtype; v_order uuid; v_cached jsonb; v_total bigint;
+  v_user uuid:=auth.uid(); v_settings public.platform_settings%rowtype; v_listing public.listings%rowtype; v_order uuid; v_cached jsonb; v_total bigint;
 begin
   if v_user is null then raise exception 'Authentication required'; end if;
   if p_quantity is null or p_quantity<1 or p_idempotency_key is null then raise exception 'Invalid purchase request'; end if;
+  select * into v_settings from public.platform_settings where id=true;
   select result into v_cached from public.idempotency_records where user_id=v_user and idempotency_key=p_idempotency_key and operation='FIXED_PURCHASE';
   if v_cached is not null then return v_cached; end if;
   select * into v_listing from public.listings where id=p_listing_id for update;
@@ -534,7 +553,7 @@ begin
   if v_listing.quantity<p_quantity then raise exception 'Not enough quantity is available'; end if;
   v_total:=v_listing.fixed_price_minor*p_quantity;
   insert into public.orders(listing_id,buyer_id,seller_id,item_subtotal_minor,payment_due_at)
-  values(v_listing.id,v_user,v_listing.seller_id,v_total,clock_timestamp()+interval '24 hours') returning id into v_order;
+  values(v_listing.id,v_user,v_listing.seller_id,v_total,clock_timestamp()+make_interval(hours => v_settings.winner_payment_hours)) returning id into v_order;
   update public.listings set quantity=quantity-p_quantity,status=case when quantity-p_quantity=0 then 'SOLD'::public.listing_status else status end,updated_at=clock_timestamp() where id=v_listing.id;
   v_cached:=jsonb_build_object('success',true,'orderId',v_order,'totalMinor',v_total);
   insert into public.idempotency_records(user_id,idempotency_key,operation,result) values(v_user,p_idempotency_key,'FIXED_PURCHASE',v_cached);
@@ -546,10 +565,11 @@ create or replace function public.submit_offer(p_listing_id uuid,p_amount_minor 
 returns jsonb language plpgsql security definer set search_path=public
 as $
 declare
-  v_user uuid:=auth.uid(); v_listing public.listings%rowtype; v_offer uuid; v_cached jsonb;
+  v_user uuid:=auth.uid(); v_settings public.platform_settings%rowtype; v_listing public.listings%rowtype; v_offer uuid; v_cached jsonb;
 begin
   if v_user is null then raise exception 'Authentication required'; end if;
   if p_amount_minor is null or p_amount_minor<=0 or p_idempotency_key is null then raise exception 'Invalid offer'; end if;
+  select * into v_settings from public.platform_settings where id=true;
   select result into v_cached from public.idempotency_records where user_id=v_user and idempotency_key=p_idempotency_key and operation='SUBMIT_OFFER';
   if v_cached is not null then return v_cached; end if;
   select * into v_listing from public.listings where id=p_listing_id for update;
@@ -557,7 +577,7 @@ begin
   if v_listing.seller_id=v_user then raise exception 'You cannot make an offer on your own listing'; end if;
   if p_amount_minor>=v_listing.fixed_price_minor then raise exception 'Offer must be lower than the asking price'; end if;
   insert into public.offers(listing_id,buyer_id,seller_id,amount_minor,status,expires_at)
-  values(v_listing.id,v_user,v_listing.seller_id,p_amount_minor,'PENDING',clock_timestamp()+interval '48 hours') returning id into v_offer;
+  values(v_listing.id,v_user,v_listing.seller_id,p_amount_minor,'PENDING',clock_timestamp()+make_interval(hours => v_settings.offer_expiry_hours)) returning id into v_offer;
   insert into public.offer_events(offer_id,actor_id,action,amount_minor) values(v_offer,v_user,'SUBMITTED',p_amount_minor);
   v_cached:=jsonb_build_object('success',true,'offerId',v_offer);
   insert into public.idempotency_records(user_id,idempotency_key,operation,result) values(v_user,p_idempotency_key,'SUBMIT_OFFER',v_cached);
@@ -569,9 +589,10 @@ create or replace function public.respond_to_offer(p_offer_id uuid,p_action text
 returns jsonb language plpgsql security definer set search_path=public
 as $
 declare
-  v_user uuid:=auth.uid(); v_offer public.offers%rowtype; v_listing public.listings%rowtype; v_order uuid;
+  v_user uuid:=auth.uid(); v_settings public.platform_settings%rowtype; v_offer public.offers%rowtype; v_listing public.listings%rowtype; v_order uuid;
 begin
   if v_user is null then raise exception 'Authentication required'; end if;
+  select * into v_settings from public.platform_settings where id=true;
   select * into v_offer from public.offers where id=p_offer_id for update;
   if not found or v_offer.status not in ('PENDING','COUNTERED') or v_offer.expires_at<=clock_timestamp() then raise exception 'Offer is no longer active'; end if;
   select * into v_listing from public.listings where id=v_offer.listing_id for update;
@@ -581,13 +602,13 @@ begin
     return jsonb_build_object('success',true,'status','DECLINED');
   elsif p_action='COUNTER' and v_user=v_offer.seller_id then
     if p_counter_amount_minor is null or p_counter_amount_minor<=v_offer.amount_minor or p_counter_amount_minor>=v_listing.fixed_price_minor then raise exception 'Enter a valid counteroffer amount'; end if;
-    update public.offers set status='COUNTERED',amount_minor=p_counter_amount_minor,expires_at=clock_timestamp()+interval '24 hours' where id=p_offer_id;
+    update public.offers set status='COUNTERED',amount_minor=p_counter_amount_minor,expires_at=clock_timestamp()+make_interval(hours => v_settings.offer_expiry_hours) where id=p_offer_id;
     insert into public.offer_events(offer_id,actor_id,action,amount_minor) values(p_offer_id,v_user,'COUNTERED',p_counter_amount_minor);
     return jsonb_build_object('success',true,'status','COUNTERED');
   elsif (p_action='ACCEPT' and v_user=v_offer.seller_id and v_offer.status='PENDING') or (p_action='ACCEPT_COUNTER' and v_user=v_offer.buyer_id and v_offer.status='COUNTERED') then
     if v_listing.status<>'ACTIVE' or v_listing.quantity<1 then raise exception 'Item is no longer available'; end if;
     insert into public.orders(listing_id,buyer_id,seller_id,item_subtotal_minor,payment_due_at)
-    values(v_listing.id,v_offer.buyer_id,v_offer.seller_id,v_offer.amount_minor,clock_timestamp()+interval '24 hours') returning id into v_order;
+    values(v_listing.id,v_offer.buyer_id,v_offer.seller_id,v_offer.amount_minor,clock_timestamp()+make_interval(hours => v_settings.winner_payment_hours)) returning id into v_order;
     update public.listings set quantity=quantity-1,status=case when quantity=1 then 'SOLD'::public.listing_status else status end,updated_at=clock_timestamp() where id=v_listing.id;
     update public.offers set status='CONVERTED_TO_ORDER',order_id=v_order where id=p_offer_id;
     insert into public.offer_events(offer_id,actor_id,action,amount_minor) values(p_offer_id,v_user,'ACCEPTED',v_offer.amount_minor);
@@ -620,7 +641,7 @@ $;
 create or replace function public.settle_auction(p_auction_id uuid)
 returns jsonb language plpgsql security definer set search_path=public
 as $
-declare v_a public.auctions%rowtype; v_winner uuid; v_amount bigint; v_order uuid; v_now timestamptz:=clock_timestamp();
+declare v_settings public.platform_settings%rowtype; v_a public.auctions%rowtype; v_winner uuid; v_amount bigint; v_order uuid; v_now timestamptz:=clock_timestamp();
 begin
   if auth.role()<>'service_role' then raise exception 'Service role required'; end if;
   select * into v_a from public.auctions where id=p_auction_id for update;
@@ -677,9 +698,10 @@ grant execute on function public.attach_listing_image(uuid,text,text) to authent
 create or replace function public.select_nonpayment_resolution(p_auction_id uuid,p_resolution text)
 returns jsonb language plpgsql security definer set search_path=public
 as $
-declare v_user uuid:=auth.uid(); v_a public.auctions%rowtype; v_l public.listings%rowtype; v_order public.orders%rowtype; v_bidder uuid; v_amount bigint; v_resolution uuid; v_existing public.auction_resolutions%rowtype; v_successor uuid; v_now timestamptz:=clock_timestamp();
+declare v_user uuid:=auth.uid(); v_settings public.platform_settings%rowtype; v_a public.auctions%rowtype; v_l public.listings%rowtype; v_order public.orders%rowtype; v_bidder uuid; v_amount bigint; v_resolution uuid; v_existing public.auction_resolutions%rowtype; v_successor uuid; v_now timestamptz:=clock_timestamp();
 begin
  if v_user is null then raise exception 'Authentication required'; end if;
+ select * into v_settings from public.platform_settings where id=true;
  if p_resolution not in ('OFFER_TO_NEXT_BIDDER','RELIST','END_WITHOUT_SALE') then raise exception 'Invalid resolution'; end if;
  select * into v_a from public.auctions where id=p_auction_id for update;
  if not found then raise exception 'Auction not found'; end if;
@@ -714,7 +736,7 @@ begin
    order by b.amount_minor desc,b.accepted_at asc limit 1;
    if v_bidder is null then raise exception 'There is no eligible next bidder. Choose another resolution.'; end if;
    insert into public.successor_offers(auction_id,resolution_id,bidder_id,amount_minor,response_deadline)
-   values(p_auction_id,v_resolution,v_bidder,v_amount,v_now+interval '24 hours') returning id into v_successor;
+   values(p_auction_id,v_resolution,v_bidder,v_amount,v_now+make_interval(hours => v_settings.successor_response_hours)) returning id into v_successor;
    update public.auctions set status='RESOLUTION_REQUIRED',updated_at=v_now where id=p_auction_id;
  else
    update public.auction_resolutions set status='COMPLETED' where id=v_resolution;
@@ -730,9 +752,10 @@ $;
 create or replace function public.respond_to_successor_offer(p_successor_offer_id uuid,p_accept boolean)
 returns jsonb language plpgsql security definer set search_path=public
 as $
-declare v_user uuid:=auth.uid(); v_offer public.successor_offers%rowtype; v_a public.auctions%rowtype; v_l public.listings%rowtype; v_order uuid; v_now timestamptz:=clock_timestamp();
+declare v_user uuid:=auth.uid(); v_settings public.platform_settings%rowtype; v_offer public.successor_offers%rowtype; v_a public.auctions%rowtype; v_l public.listings%rowtype; v_order uuid; v_now timestamptz:=clock_timestamp();
 begin
  if v_user is null then raise exception 'Authentication required'; end if;
+ select * into v_settings from public.platform_settings where id=true;
  select * into v_offer from public.successor_offers where id=p_successor_offer_id for update;
  if not found or v_offer.bidder_id<>v_user or v_offer.status<>'PENDING' then raise exception 'Successor offer is not available'; end if;
  select * into v_a from public.auctions where id=v_offer.auction_id for update;
@@ -746,7 +769,7 @@ begin
  select * into v_l from public.listings where id=v_a.listing_id;
  if v_a.status<>'RESOLUTION_REQUIRED' then raise exception 'Auction resolution is no longer active'; end if;
  insert into public.orders(listing_id,auction_id,buyer_id,seller_id,item_subtotal_minor,payment_due_at)
- values(v_l.id,v_a.id,v_user,v_l.seller_id,v_offer.amount_minor,v_now+interval '24 hours') returning id into v_order;
+ values(v_l.id,v_a.id,v_user,v_l.seller_id,v_offer.amount_minor,v_now+make_interval(hours => v_settings.winner_payment_hours)) returning id into v_order;
  update public.successor_offers set status='ACCEPTED' where id=p_successor_offer_id;
  update public.auction_resolutions set status='COMPLETED' where id=v_offer.resolution_id;
  update public.auctions set status='AWAITING_PAYMENT',winner_id=v_user,updated_at=v_now,version=version+1 where id=v_a.id;
