@@ -376,17 +376,22 @@ create policy "Owners can read all own listings" on public.listings for select t
 create policy "Owners can create draft listings" on public.listings for insert to authenticated with check (seller_id=auth.uid() and status='DRAFT');
 create policy "Owners can update own drafts" on public.listings for update to authenticated using (seller_id=auth.uid() and status in ('DRAFT','PENDING_REVIEW')) with check (seller_id=auth.uid() and status in ('DRAFT','PENDING_REVIEW'));
 create policy "Public can read listing images" on public.listing_images for select using (exists(select 1 from public.listings l where l.id=listing_id and l.status in ('ACTIVE','SCHEDULED','ENDED','SOLD','UNSOLD')));
-create policy "Users can read public seller profiles" on public.seller_profiles for select using (true);
-create policy "Users can read own seller profile" on public.seller_profiles for select to authenticated using (user_id=auth.uid());
+
+create policy "Public can read seller storefront fields" on public.seller_profiles for select using (true);
 create policy "Users can create own seller profile" on public.seller_profiles for insert to authenticated with check (user_id=auth.uid());
 create policy "Users can update own seller profile" on public.seller_profiles for update to authenticated using (user_id=auth.uid()) with check (user_id=auth.uid());
+revoke select on public.seller_profiles from anon,authenticated;
+grant select(user_id,seller_type,store_name,bio,verification_level,created_at) on public.seller_profiles to anon,authenticated;
 revoke update on public.seller_profiles from anon,authenticated;
 grant update(seller_type,store_name,bio,is_accepting_orders) on public.seller_profiles to authenticated;
+create policy "Public can read profile display fields" on public.profiles for select using (true);
 revoke select on public.profiles from anon,authenticated;
 grant select(id,display_name,username,avatar_path,account_status,created_at) on public.profiles to anon,authenticated;
+create policy "Public can read profile display fields" on public.profiles for select using (true);
 create policy "Users update own profile" on public.profiles for update to authenticated using (id=auth.uid()) with check (id=auth.uid());
 revoke update on public.profiles from anon,authenticated;
 grant update(display_name,username,avatar_path) on public.profiles to authenticated;
+create policy "Public can read auction projections" on public.auctions for select using (true);
 revoke select on public.auctions from anon,authenticated;
 grant select(id,listing_id,status,starting_price_minor,current_price_minor,min_increment_minor,buy_now_price_minor,buy_now_policy,starts_at,ends_at,bid_count,bidder_count,extension_count,version,created_at,updated_at) on public.auctions to anon,authenticated;
 revoke select on public.bids from anon,authenticated;
@@ -408,6 +413,8 @@ create policy "Users read events for own offers" on public.offer_events for sele
 revoke insert,update,delete on public.bids from anon,authenticated;
 revoke insert,update,delete on public.auctions from anon,authenticated;
 revoke insert,update,delete on public.auction_events from anon,authenticated;
+revoke all on function public.create_listing_with_auction(jsonb,jsonb) from public;
+grant execute on function public.create_listing_with_auction(jsonb,jsonb) to authenticated;
 revoke all on function public.place_bid(uuid,bigint,uuid) from public;
 grant execute on function public.place_bid(uuid,bigint,uuid) to authenticated;
 revoke all on function public.buy_now(uuid,uuid) from public;
@@ -616,6 +623,22 @@ revoke all on function public.admin_review_listing(uuid,boolean) from public;
 grant execute on function public.admin_review_listing(uuid,boolean) to authenticated;
 revoke all on function public.settle_auction(uuid) from public;
 grant execute on function public.settle_auction(uuid) to service_role;
+
+
+create or replace function public.attach_listing_image(p_listing_id uuid,p_storage_path text,p_alt_text text default null)
+returns uuid language plpgsql security definer set search_path=public
+as $
+declare v_user uuid:=auth.uid(); v_image uuid;
+begin
+ if v_user is null then raise exception 'Authentication required'; end if;
+ if split_part(p_storage_path,'/',1)<>v_user::text then raise exception 'Invalid image path'; end if;
+ if not exists(select 1 from public.listings where id=p_listing_id and seller_id=v_user and status in ('DRAFT','PENDING_REVIEW')) then raise exception 'Listing not found or unavailable'; end if;
+ insert into public.listing_images(listing_id,storage_path,alt_text) values(p_listing_id,p_storage_path,p_alt_text) returning id into v_image;
+ return v_image;
+end;
+$;
+revoke all on function public.attach_listing_image(uuid,text,text) from public;
+grant execute on function public.attach_listing_image(uuid,text,text) to authenticated;
 
 create or replace function public.get_public_auction(p_auction_id uuid)
 returns jsonb language sql stable security definer set search_path=public
