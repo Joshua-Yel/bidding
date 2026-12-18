@@ -18,8 +18,6 @@ export function BidPanel({listingId,currentPrice,minIncrement,buyNowPrice,isDemo
     try{
       const {createClient}=await import("@/lib/supabase/client");
       const supabase=createClient();
-      const {data:{user}}=await supabase.auth.getUser();
-      if(!user){router.push("/login");return;}
       const args=name==="place_bid"?{p_auction_id:listingId,p_amount_minor:Math.round(Number(amount)*100),p_idempotency_key:crypto.randomUUID()}:{p_auction_id:listingId,p_idempotency_key:crypto.randomUUID()};
       const {error}=await supabase.rpc(name,args);
       if(error)throw error;
