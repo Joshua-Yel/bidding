@@ -644,6 +644,7 @@ as $$
 declare v_settings public.platform_settings%rowtype; v_a public.auctions%rowtype; v_winner uuid; v_amount bigint; v_order uuid; v_now timestamptz:=clock_timestamp();
 begin
   if auth.role()<>'service_role' then raise exception 'Service role required'; end if;
+  select * into v_settings from public.platform_settings where id=true;
   select * into v_a from public.auctions where id=p_auction_id for update;
   if not found then raise exception 'Auction not found'; end if;
   if v_a.status<>'ACTIVE' then return jsonb_build_object('settled',true,'status',v_a.status); end if;
@@ -656,7 +657,7 @@ begin
     return jsonb_build_object('settled',true,'status','NO_SALE');
   end if;
   insert into public.orders(listing_id,auction_id,buyer_id,seller_id,item_subtotal_minor,payment_due_at)
-  select l.id,v_a.id,v_winner,l.seller_id,v_amount,v_now+interval '24 hours' from public.listings l where l.id=v_a.listing_id
+  select l.id,v_a.id,v_winner,l.seller_id,v_amount,v_now+make_interval(hours => v_settings.winner_payment_hours) from public.listings l where l.id=v_a.listing_id
   returning id into v_order;
   update public.auctions set status='AWAITING_PAYMENT',winner_id=v_winner,version=version+1,updated_at=v_now where id=p_auction_id;
   update public.listings set status='ENDED',updated_at=v_now where id=v_a.listing_id;
