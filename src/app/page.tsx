@@ -19,7 +19,7 @@ const categoryVisuals = [
 export default function HomePage() {
   const ending = mockListings.filter((item) => item.type !== "FIXED_PRICE").slice(0, 5);
   const fresh = [...mockListings].slice(5).concat(mockListings.slice(0, 2));
-  return <main className="market-home flex-1">
+  return <div className="market-home">
     <section className="market-hero page-shell grid grid-cols-1 lg:grid-cols-12 gap-4">
       <div className="market-hero-copy lg:col-span-8">
         <div className="hero-kicker"><span className="live-dot"/> THE PHILIPPINE MARKETPLACE</div>
@@ -88,5 +88,5 @@ export default function HomePage() {
     <section className="sell-promo">
       <div className="page-shell sell-promo-inner"><div><span>SELL ON BID.</span><h2>Turn your listings<br/>into someone&apos;s next find.</h2><p>Choose an auction or set your price. You stay in control.</p></div><Link className="button button-sell" href="/sell">Start selling <ArrowUpRight size={17}/></Link></div>
     </section>
-  </main>;
+  </div>;
 }
