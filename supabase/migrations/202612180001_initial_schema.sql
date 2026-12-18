@@ -142,7 +142,7 @@ create table public.orders (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
-create unique index one_order_per_auction on public.orders(auction_id) where auction_id is not null;
+create unique index one_open_order_per_auction on public.orders(auction_id) where auction_id is not null and status in ('PENDING_PAYMENT','PAID','PREPARING','SHIPPED','DELIVERED','COMPLETED','DISPUTED');
 
 create table public.offers (
   id uuid primary key default gen_random_uuid(),
@@ -165,8 +165,31 @@ create table public.offer_events (
   amount_minor bigint,
   created_at timestamptz not null default now()
 );
-alter table public.offer_events enable row level security;
 
+
+
+create table public.auction_resolutions (
+  id uuid primary key default gen_random_uuid(),
+  auction_id uuid not null references public.auctions(id),
+  seller_id uuid not null references public.profiles(id),
+  resolution text not null check (resolution in ('OFFER_TO_NEXT_BIDDER','RELIST','END_WITHOUT_SALE')),
+  status text not null default 'OPEN' check (status in ('OPEN','COMPLETED','EXPIRED')),
+  created_at timestamptz not null default now(),
+  unique(auction_id)
+);
+create table public.successor_offers (
+  id uuid primary key default gen_random_uuid(),
+  auction_id uuid not null references public.auctions(id),
+  resolution_id uuid not null references public.auction_resolutions(id),
+  bidder_id uuid not null references public.profiles(id),
+  amount_minor bigint not null check (amount_minor>0),
+  status text not null default 'PENDING' check (status in ('PENDING','ACCEPTED','DECLINED','EXPIRED')),
+  response_deadline timestamptz not null,
+  created_at timestamptz not null default now()
+);
+create unique index one_pending_successor_per_auction on public.successor_offers(auction_id) where status='PENDING';
+alter table public.auction_resolutions enable row level security;
+alter table public.successor_offers enable row level security;
 
 create table public.watchlists (
   user_id uuid not null references public.profiles(id) on delete cascade,
@@ -380,6 +403,7 @@ alter table public.conversation_members enable row level security;
 alter table public.messages enable row level security;
 alter table public.notifications enable row level security;
 alter table public.idempotency_records enable row level security;
+alter table public.offer_events enable row level security;
 
 create policy "Public can read active categories" on public.categories for select using (is_active=true);
 create policy "Public can read published listings" on public.listings for select using (status in ('ACTIVE','SCHEDULED','ENDED','SOLD','UNSOLD'));
@@ -404,7 +428,9 @@ grant update(display_name,username,avatar_path) on public.profiles to authentica
 create policy "Public can read auction projections" on public.auctions for select using (true);
 revoke select on public.auctions from anon,authenticated;
 grant select(id,listing_id,status,starting_price_minor,current_price_minor,min_increment_minor,buy_now_price_minor,buy_now_policy,starts_at,ends_at,bid_count,bidder_count,extension_count,version,created_at,updated_at) on public.auctions to anon,authenticated;
-revoke select on public.bids from anon,authenticated;
+create policy "Bidders can read their own bids" on public.bids for select to authenticated using (bidder_id=auth.uid());
+grant select on public.bids to authenticated;
+revoke select on public.bids from anon;
 revoke select on public.auction_events from anon,authenticated;
 create policy "Buyers and sellers read their orders" on public.orders for select to authenticated using (buyer_id=auth.uid() or seller_id=auth.uid());
 create policy "Users manage own watchlist" on public.watchlists for all to authenticated using (user_id=auth.uid()) with check (user_id=auth.uid());
@@ -418,6 +444,8 @@ create policy "Members send messages" on public.messages for insert to authentic
 create policy "Users read own notifications" on public.notifications for select to authenticated using (user_id=auth.uid());
 create policy "Users update own notifications" on public.notifications for update to authenticated using (user_id=auth.uid()) with check (user_id=auth.uid());
 create policy "Users read own offers" on public.offers for select to authenticated using (buyer_id=auth.uid() or seller_id=auth.uid());
+create policy "Sellers can read their auction resolutions" on public.auction_resolutions for select to authenticated using (seller_id=auth.uid());
+create policy "Bidders can read their successor offers" on public.successor_offers for select to authenticated using (bidder_id=auth.uid());
 create policy "Users read events for own offers" on public.offer_events for select to authenticated using (exists(select 1 from public.offers o where o.id=offer_id and (o.buyer_id=auth.uid() or o.seller_id=auth.uid())));
 
 revoke insert,update,delete on public.bids from anon,authenticated;
@@ -642,6 +670,79 @@ end;
 $;
 revoke all on function public.attach_listing_image(uuid,text,text) from public;
 grant execute on function public.attach_listing_image(uuid,text,text) to authenticated;
+
+
+create or replace function public.select_nonpayment_resolution(p_auction_id uuid,p_resolution text)
+returns jsonb language plpgsql security definer set search_path=public
+as $
+declare v_user uuid:=auth.uid(); v_a public.auctions%rowtype; v_l public.listings%rowtype; v_order public.orders%rowtype; v_bidder uuid; v_amount bigint; v_resolution uuid; v_successor uuid; v_now timestamptz:=clock_timestamp();
+begin
+ if v_user is null then raise exception 'Authentication required'; end if;
+ if p_resolution not in ('OFFER_TO_NEXT_BIDDER','RELIST','END_WITHOUT_SALE') then raise exception 'Invalid resolution'; end if;
+ select * into v_a from public.auctions where id=p_auction_id for update;
+ if not found then raise exception 'Auction not found'; end if;
+ select * into v_l from public.listings where id=v_a.listing_id;
+ if v_l.seller_id<>v_user then raise exception 'Only the seller can choose this resolution'; end if;
+ if v_a.status<>'AWAITING_PAYMENT' then raise exception 'Auction is not awaiting winner payment'; end if;
+ select * into v_order from public.orders where auction_id=p_auction_id and status='PENDING_PAYMENT' for update;
+ if not found or v_order.payment_due_at>v_now then raise exception 'Winner payment deadline has not passed'; end if;
+ if exists(select 1 from public.auction_resolutions where auction_id=p_auction_id) then raise exception 'A resolution has already been selected'; end if;
+ update public.orders set status='PAYMENT_EXPIRED',updated_at=v_now where id=v_order.id;
+ insert into public.auction_resolutions(auction_id,seller_id,resolution) values(p_auction_id,v_user,p_resolution) returning id into v_resolution;
+ if p_resolution='OFFER_TO_NEXT_BIDDER' then
+   select b.bidder_id,b.amount_minor into v_bidder,v_amount
+   from public.bids b join public.profiles p on p.id=b.bidder_id and p.account_status='ACTIVE'
+   where b.auction_id=p_auction_id and b.bidder_id<>v_a.winner_id
+     and not exists(select 1 from public.successor_offers so where so.auction_id=p_auction_id and so.bidder_id=b.bidder_id and so.status in ('DECLINED','EXPIRED','ACCEPTED'))
+   order by b.amount_minor desc,b.accepted_at asc limit 1;
+   if v_bidder is null then raise exception 'There is no eligible next bidder. Choose another resolution.'; end if;
+   insert into public.successor_offers(auction_id,resolution_id,bidder_id,amount_minor,response_deadline)
+   values(p_auction_id,v_resolution,v_bidder,v_amount,v_now+interval '24 hours') returning id into v_successor;
+   update public.auctions set status='RESOLUTION_REQUIRED',updated_at=v_now where id=p_auction_id;
+ else
+   update public.auction_resolutions set status='COMPLETED' where id=v_resolution;
+   update public.auctions set status='NO_SALE',updated_at=v_now where id=p_auction_id;
+   update public.listings set status='UNSOLD',updated_at=v_now where id=v_l.id;
+ end if;
+ insert into public.auction_events(auction_id,actor_id,event_type,metadata)
+ values(p_auction_id,v_user,'NONPAYMENT_RESOLUTION_SELECTED',jsonb_build_object('resolution',p_resolution,'successor_offer_id',v_successor));
+ return jsonb_build_object('success',true,'resolution',p_resolution,'successorOfferId',v_successor);
+end;
+$;
+
+create or replace function public.respond_to_successor_offer(p_successor_offer_id uuid,p_accept boolean)
+returns jsonb language plpgsql security definer set search_path=public
+as $
+declare v_user uuid:=auth.uid(); v_offer public.successor_offers%rowtype; v_a public.auctions%rowtype; v_l public.listings%rowtype; v_order uuid; v_now timestamptz:=clock_timestamp();
+begin
+ if v_user is null then raise exception 'Authentication required'; end if;
+ select * into v_offer from public.successor_offers where id=p_successor_offer_id for update;
+ if not found or v_offer.bidder_id<>v_user or v_offer.status<>'PENDING' then raise exception 'Successor offer is not available'; end if;
+ select * into v_a from public.auctions where id=v_offer.auction_id for update;
+ if v_offer.response_deadline<=v_now then update public.successor_offers set status='EXPIRED' where id=p_successor_offer_id; raise exception 'Successor offer has expired'; end if;
+ if not p_accept then
+   update public.successor_offers set status='DECLINED' where id=p_successor_offer_id;
+   update public.auction_resolutions set status='OPEN' where id=v_offer.resolution_id;
+   update public.auctions set status='AWAITING_PAYMENT' where id=v_a.id;
+   return jsonb_build_object('success',true,'status','DECLINED');
+ end if;
+ select * into v_l from public.listings where id=v_a.listing_id;
+ if v_a.status<>'RESOLUTION_REQUIRED' then raise exception 'Auction resolution is no longer active'; end if;
+ insert into public.orders(listing_id,auction_id,buyer_id,seller_id,item_subtotal_minor,payment_due_at)
+ values(v_l.id,v_a.id,v_user,v_l.seller_id,v_offer.amount_minor,v_now+interval '24 hours') returning id into v_order;
+ update public.successor_offers set status='ACCEPTED' where id=p_successor_offer_id;
+ update public.auction_resolutions set status='COMPLETED' where id=v_offer.resolution_id;
+ update public.auctions set status='AWAITING_PAYMENT',winner_id=v_user,updated_at=v_now,version=version+1 where id=v_a.id;
+ update public.listings set status='ENDED',updated_at=v_now where id=v_l.id;
+ insert into public.auction_events(auction_id,actor_id,event_type,metadata)
+ values(v_a.id,v_user,'SUCCESSOR_ACCEPTED',jsonb_build_object('order_id',v_order));
+ return jsonb_build_object('success',true,'status','AWAITING_PAYMENT','orderId',v_order);
+end;
+$;
+revoke all on function public.select_nonpayment_resolution(uuid,text) from public;
+grant execute on function public.select_nonpayment_resolution(uuid,text) to authenticated;
+revoke all on function public.respond_to_successor_offer(uuid,boolean) from public;
+grant execute on function public.respond_to_successor_offer(uuid,boolean) to authenticated;
 
 create or replace function public.get_public_auction(p_auction_id uuid)
 returns jsonb language sql stable security definer set search_path=public
