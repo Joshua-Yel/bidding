@@ -63,8 +63,8 @@ create table public.listings (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint fixed_price_required check (
-    (listing_type = 'AUCTION' and fixed_price_minor is null and offer_enabled = false)
-    or (listing_type <> 'AUCTION' and fixed_price_minor is not null)
+    (listing_type in ('AUCTION','AUCTION_WITH_BUY_NOW') and fixed_price_minor is null and offer_enabled = false)
+    or (listing_type = 'FIXED_PRICE' and fixed_price_minor is not null)
   )
 );
 
@@ -403,6 +403,63 @@ revoke all on function public.place_bid(uuid,bigint,uuid) from public;
 grant execute on function public.place_bid(uuid,bigint,uuid) to authenticated;
 revoke all on function public.buy_now(uuid,uuid) from public;
 grant execute on function public.buy_now(uuid,uuid) to authenticated;
+
+
+create or replace function public.create_listing_with_auction(p_listing jsonb,p_auction jsonb default '{}'::jsonb)
+returns jsonb language plpgsql security definer set search_path=public
+as $
+declare
+  v_user uuid := auth.uid();
+  v_listing_id uuid := gen_random_uuid();
+  v_slug text;
+  v_type public.listing_type;
+  v_condition public.listing_condition;
+  v_starts timestamptz;
+  v_ends timestamptz;
+  v_auction_id uuid;
+  v_status public.listing_status;
+  v_auction_status public.auction_status;
+  v_category uuid;
+begin
+  if v_user is null then raise exception 'Authentication required'; end if;
+  if exists(select 1 from public.profiles where id=v_user and account_status <> 'ACTIVE') then raise exception 'Your account cannot create listings'; end if;
+  v_type := (p_listing->>'listing_type')::public.listing_type;
+  v_condition := (p_listing->>'condition')::public.listing_condition;
+  v_category := (p_listing->>'category_id')::uuid;
+  if not exists(select 1 from public.categories where id=v_category and is_active) then raise exception 'Choose a valid category'; end if;
+  if length(coalesce(p_listing->>'title','')) not between 8 and 140 then raise exception 'Title must be between 8 and 140 characters'; end if;
+  if length(coalesce(p_listing->>'description','')) not between 20 and 10000 then raise exception 'Description must be between 20 and 10000 characters'; end if;
+  if coalesce(p_listing->>'location_city','')='' or coalesce(p_listing->>'shipping_details','')='' then raise exception 'Location and shipping details are required'; end if;
+  v_slug := trim(both '-' from regexp_replace(lower(p_listing->>'title'),'[^a-z0-9]+','-','g')) || '-' || substr(v_listing_id::text,1,8);
+  insert into public.seller_profiles(user_id) values(v_user) on conflict(user_id) do nothing;
+
+  if v_type='FIXED_PRICE' then
+    if coalesce((p_listing->>'fixed_price_minor')::bigint,0)<=0 then raise exception 'Enter a valid fixed price'; end if;
+    v_status := 'PENDING_REVIEW';
+    insert into public.listings(id,seller_id,category_id,listing_type,status,title,slug,description,condition,quantity,location_city,location_region,shipping_details,fixed_price_minor,offer_enabled)
+    values(v_listing_id,v_user,v_category,v_type,v_status,p_listing->>'title',v_slug,p_listing->>'description',v_condition,coalesce((p_listing->>'quantity')::int,1),p_listing->>'location_city',p_listing->>'location_region',p_listing->>'shipping_details',(p_listing->>'fixed_price_minor')::bigint,coalesce((p_listing->>'offer_enabled')::boolean,false));
+    return jsonb_build_object('listing_id',v_listing_id,'slug',v_slug,'status',v_status);
+  end if;
+
+  v_starts := coalesce((p_auction->>'starts_at')::timestamptz,clock_timestamp());
+  v_ends := (p_auction->>'ends_at')::timestamptz;
+  if v_ends is null or v_ends<=v_starts then raise exception 'Choose a valid auction end time'; end if;
+  if coalesce((p_auction->>'starting_price_minor')::bigint,0)<=0 or coalesce((p_auction->>'min_increment_minor')::bigint,0)<=0 then raise exception 'Starting price and bid increment must be greater than zero'; end if;
+  if v_type='AUCTION_WITH_BUY_NOW' and coalesce((p_auction->>'buy_now_price_minor')::bigint,0)<=0 then raise exception 'Enter a Buy Now price'; end if;
+  if v_type='AUCTION' and p_auction ? 'buy_now_policy' then raise exception 'Buy Now is not enabled for this listing'; end if;
+
+  v_status := 'PENDING_REVIEW';
+  v_auction_status := 'SCHEDULED';
+  insert into public.listings(id,seller_id,category_id,listing_type,status,title,slug,description,condition,quantity,location_city,location_region,shipping_details)
+  values(v_listing_id,v_user,v_category,v_type,v_status,p_listing->>'title',v_slug,p_listing->>'description',v_condition,coalesce((p_listing->>'quantity')::int,1),p_listing->>'location_city',p_listing->>'location_region',p_listing->>'shipping_details');
+  insert into public.auctions(listing_id,status,starting_price_minor,current_price_minor,min_increment_minor,reserve_price_minor,buy_now_price_minor,buy_now_policy,starts_at,ends_at)
+  values(v_listing_id,v_auction_status,(p_auction->>'starting_price_minor')::bigint,(p_auction->>'starting_price_minor')::bigint,(p_auction->>'min_increment_minor')::bigint,nullif(p_auction->>'reserve_price_minor','')::bigint,nullif(p_auction->>'buy_now_price_minor','')::bigint,nullif(p_auction->>'buy_now_policy','')::public.buy_now_policy,v_starts,v_ends)
+  returning id into v_auction_id;
+  return jsonb_build_object('listing_id',v_listing_id,'auction_id',v_auction_id,'slug',v_slug,'status',v_status);
+end;
+$;
+revoke all on function public.create_listing_with_auction(jsonb,jsonb) from public;
+grant execute on function public.create_listing_with_auction(jsonb,jsonb) to authenticated;
 
 create or replace function public.get_public_auction(p_auction_id uuid)
 returns jsonb language sql stable security definer set search_path=public
