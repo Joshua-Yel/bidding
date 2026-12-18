@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Clock3, MapPin, Gavel, Heart, BadgeCheck } from "lucide-react";
+import { Clock3, MapPin, Gavel, BadgeCheck } from "lucide-react";
+import { SaveListingButton } from "@/components/save-listing-button";
 import type { Listing } from "@/lib/types";
 import { peso } from "@/lib/types";
 
@@ -17,7 +18,7 @@ export function ListingCard({ listing }: { listing: Listing }) {
   return <article className="listing-card">
     <Link href={auction ? `/auctions/${listing.slug}` : `/listing/${listing.slug}`} className="card-image">
       <Image src={listing.image} alt={listing.title} fill sizes="(max-width: 640px) 48vw, (max-width: 1024px) 30vw, 22vw" />
-      <span className={auction ? "type-label" : "type-label fixed"}>{auction ? "Auction" : "Fixed price"}</span>
+      <span className={auction ? "type-label" : "type-label fixed"}>{auction ? "Auction" : "Fixed price"}</span>{listing.isDemo&&<span className="sample-label">Sample</span>}
     </Link>
     <div className="card-content">
       <div className="card-category">{listing.category}</div>
@@ -26,6 +27,6 @@ export function ListingCard({ listing }: { listing: Listing }) {
       <div className="card-price-row"><div><span className="price-caption">{auction ? "Current bid" : "Price"}</span><strong>{peso(listing.currentPrice)}</strong></div>{auction ? <div className="card-bids"><Gavel size={13}/>{listing.bidCount} bids</div> : listing.offerEnabled ? <span className="offer-note">Offers welcome</span> : null}</div>
       {auction && <div className="card-countdown"><Clock3 size={14}/><span>Ends in {remaining(listing.endsAt)}</span></div>}
     </div>
-    <button className="save-button" aria-label={`Save ${listing.title} to watchlist`}><Heart size={17}/></button>
+    <SaveListingButton listingId={listing.id} isDemo={listing.isDemo}/>
   </article>;
 }
