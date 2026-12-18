@@ -18,7 +18,7 @@ export function BidPanel({listingId,currentPrice,minIncrement,buyNowPrice,isDemo
       const {data:{user}}=await supabase.auth.getUser();
       if(!user){setMessage("Sign in before placing a bid.");return;}
       const args=name==="place_bid"?{p_auction_id:listingId,p_amount_minor:Math.round(Number(amount)*100),p_idempotency_key:crypto.randomUUID()}:{p_auction_id:listingId,p_idempotency_key:crypto.randomUUID()};
-      const {data,error}=await supabase.rpc(name,args);
+      const {error}=await supabase.rpc(name,args);
       if(error)throw error;
       setMessage(name==="place_bid"?"Your bid was accepted. The auction price is updating.":"Buy Now order created. Payment provider setup is still required to complete checkout.");
     }catch(e){setMessage(e instanceof Error?e.message:"Unable to complete this action.");}
