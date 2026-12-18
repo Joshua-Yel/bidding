@@ -14,3 +14,6 @@ major_version = 15
 [studio]
 enabled = true
 port = 54323
+
+[functions.process-auctions]
+verify_jwt = false
