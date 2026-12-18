@@ -6,7 +6,7 @@ import { peso } from "@/lib/types";
 import { PurchasePanel } from "@/components/purchase-panel";
 import { ContactSellerButton } from "@/components/contact-seller-button";
 import { ListingQuestions } from "@/components/listing-questions";
-import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/supabase/server";
 import { ResilientImage } from "@/components/resilient-image";
 
 export default async function FixedListingPage({params}:{params:Promise<{slug:string}>}) {
