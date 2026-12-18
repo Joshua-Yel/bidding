@@ -12,7 +12,7 @@ function AuctionCountdown({target}:{target?:string}) {
  const hours=Math.floor(remaining/3600000);
  const minutes=Math.floor((remaining%3600000)/60000);
  const seconds=Math.floor((remaining%60000)/1000);
- return <span><Clock3 size={13} style={{display:"inline"}}/> {remaining?hours>0?`${hours}h ${minutes}m left`:`${minutes}m ${seconds}s left`:"Auction ended"}</span>;
+ return <span><Clock3 size={13} style={{display:"inline"}}/> {!now?"Checking time…":remaining?hours>0?`${hours}h ${minutes}m left`:`${minutes}m ${seconds}s left`:"Auction ended"}</span>;
 }
 
 export function AuctionLivePanel({auctionId,currentPrice,bidCount,startsAt,endsAt,status,minIncrement,buyNowPrice,isDemo,isAuthenticated}:{auctionId:string;currentPrice:number;bidCount:number;startsAt?:string;endsAt?:string;status:"ACTIVE"|"SCHEDULED";minIncrement:number;buyNowPrice?:number;isDemo?:boolean;isAuthenticated:boolean}){
