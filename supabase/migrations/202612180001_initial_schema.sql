@@ -408,6 +408,7 @@ alter table public.offer_events enable row level security;
 
 create policy "Public can read active categories" on public.categories for select using (is_active=true);
 create policy "Public can read published listings" on public.listings for select using (status in ('ACTIVE','SCHEDULED','ENDED','SOLD','UNSOLD'));
+create policy "Admins can read listings awaiting review" on public.listings for select to authenticated using (coalesce(auth.jwt()->'app_metadata'->>'role','')='admin');
 create policy "Owners can read all own listings" on public.listings for select to authenticated using (seller_id=auth.uid());
 create policy "Owners can create draft listings" on public.listings for insert to authenticated with check (seller_id=auth.uid() and status='DRAFT');
 create policy "Owners can update own drafts" on public.listings for update to authenticated using (seller_id=auth.uid() and status in ('DRAFT','PENDING_REVIEW')) with check (seller_id=auth.uid() and status in ('DRAFT','PENDING_REVIEW'));
@@ -446,7 +447,7 @@ create policy "Users read own notifications" on public.notifications for select 
 create policy "Users update own notifications" on public.notifications for update to authenticated using (user_id=auth.uid()) with check (user_id=auth.uid());
 create policy "Users read own offers" on public.offers for select to authenticated using (buyer_id=auth.uid() or seller_id=auth.uid());
 create policy "Sellers can read their auction resolutions" on public.auction_resolutions for select to authenticated using (seller_id=auth.uid());
-create policy "Bidders can read their successor offers" on public.successor_offers for select to authenticated using (bidder_id=auth.uid());
+create policy "Bidders and listing sellers can read successor offers" on public.successor_offers for select to authenticated using (bidder_id=auth.uid() or exists(select 1 from public.auction_resolutions r where r.id=resolution_id and r.seller_id=auth.uid()));
 create policy "Users read events for own offers" on public.offer_events for select to authenticated using (exists(select 1 from public.offers o where o.id=offer_id and (o.buyer_id=auth.uid() or o.seller_id=auth.uid())));
 
 revoke insert,update,delete on public.bids from anon,authenticated;
@@ -676,7 +677,7 @@ grant execute on function public.attach_listing_image(uuid,text,text) to authent
 create or replace function public.select_nonpayment_resolution(p_auction_id uuid,p_resolution text)
 returns jsonb language plpgsql security definer set search_path=public
 as $
-declare v_user uuid:=auth.uid(); v_a public.auctions%rowtype; v_l public.listings%rowtype; v_order public.orders%rowtype; v_bidder uuid; v_amount bigint; v_resolution uuid; v_successor uuid; v_now timestamptz:=clock_timestamp();
+declare v_user uuid:=auth.uid(); v_a public.auctions%rowtype; v_l public.listings%rowtype; v_order public.orders%rowtype; v_bidder uuid; v_amount bigint; v_resolution uuid; v_existing public.auction_resolutions%rowtype; v_successor uuid; v_now timestamptz:=clock_timestamp();
 begin
  if v_user is null then raise exception 'Authentication required'; end if;
  if p_resolution not in ('OFFER_TO_NEXT_BIDDER','RELIST','END_WITHOUT_SALE') then raise exception 'Invalid resolution'; end if;
@@ -687,10 +688,17 @@ begin
  if v_a.status<>'AWAITING_PAYMENT' then raise exception 'Auction is not awaiting winner payment'; end if;
  select * into v_order from public.orders where auction_id=p_auction_id and status='PENDING_PAYMENT' for update;
  if not found or v_order.payment_due_at>v_now then raise exception 'Winner payment deadline has not passed'; end if;
- if exists(select 1 from public.auction_resolutions where auction_id=p_auction_id) then raise exception 'A resolution has already been selected'; end if;
+ select * into v_existing from public.auction_resolutions where auction_id=p_auction_id;
+ if found then
+   if v_existing.resolution<>p_resolution or v_existing.status<>'OPEN' then raise exception 'A different resolution is already active'; end if;
+   v_resolution:=v_existing.id;
+ else
+   insert into public.auction_resolutions(auction_id,seller_id,resolution) values(p_auction_id,v_user,p_resolution) returning id into v_resolution;
+ end if;
  update public.orders set status='PAYMENT_EXPIRED',updated_at=v_now where id=v_order.id;
- insert into public.auction_resolutions(auction_id,seller_id,resolution) values(p_auction_id,v_user,p_resolution) returning id into v_resolution;
  if p_resolution='OFFER_TO_NEXT_BIDDER' then
+   update public.successor_offers set status='EXPIRED' where auction_id=p_auction_id and status='PENDING' and response_deadline<=v_now;
+   if exists(select 1 from public.successor_offers where auction_id=p_auction_id and status='PENDING') then raise exception 'A successor invitation is already pending'; end if;
    select b.bidder_id,b.amount_minor into v_bidder,v_amount
    from public.bids b join public.profiles p on p.id=b.bidder_id and p.account_status='ACTIVE'
    where b.auction_id=p_auction_id and b.bidder_id<>v_a.winner_id
@@ -720,11 +728,11 @@ begin
  select * into v_offer from public.successor_offers where id=p_successor_offer_id for update;
  if not found or v_offer.bidder_id<>v_user or v_offer.status<>'PENDING' then raise exception 'Successor offer is not available'; end if;
  select * into v_a from public.auctions where id=v_offer.auction_id for update;
- if v_offer.response_deadline<=v_now then update public.successor_offers set status='EXPIRED' where id=p_successor_offer_id; raise exception 'Successor offer has expired'; end if;
+ if v_offer.response_deadline<=v_now then update public.successor_offers set status='EXPIRED' where id=p_successor_offer_id; update public.auction_resolutions set status='OPEN' where id=v_offer.resolution_id; return jsonb_build_object('success',false,'status','EXPIRED'); end if;
  if not p_accept then
    update public.successor_offers set status='DECLINED' where id=p_successor_offer_id;
    update public.auction_resolutions set status='OPEN' where id=v_offer.resolution_id;
-   update public.auctions set status='AWAITING_PAYMENT' where id=v_a.id;
+   update public.auctions set status='RESOLUTION_REQUIRED' where id=v_a.id;
    return jsonb_build_object('success',true,'status','DECLINED');
  end if;
  select * into v_l from public.listings where id=v_a.listing_id;
