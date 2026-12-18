@@ -22,7 +22,7 @@ begin
     v_owner := new.seller_id;
   end if;
 
-  if v_owner <> v_actor then
+  if v_owner <> v_actor and coalesce(auth.jwt()->'app_metadata'->>'role','') <> 'admin' then
     raise exception 'You can only manage your own listing';
   end if;
 
