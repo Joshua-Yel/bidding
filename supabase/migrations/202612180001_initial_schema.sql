@@ -808,7 +808,7 @@ grant execute on function public.activate_due_auctions() to service_role;
 
 create or replace function public.broadcast_auction_update()
 returns trigger language plpgsql security definer set search_path=public,realtime
-as $
+as $$
 begin
   perform realtime.send(
     jsonb_build_object(
