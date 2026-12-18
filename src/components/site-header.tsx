@@ -1,11 +1,45 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { Search, Menu, X, Gavel, UserRound, Heart, Store, MessageCircle } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Search, Menu, X, Gavel, UserRound, Heart, Store, MessageCircle, ChevronDown, LogOut, Package, ShieldCheck } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
+
+type HeaderUser = { id: string; email?: string; name?: string };
 
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [user, setUser] = useState<HeaderUser | null>(null);
+  const router = useRouter();
+
+  useEffect(() => {
+    let alive = true;
+    const supabase = createClient();
+    supabase.auth.getUser().then(({ data }) => {
+      if (alive) setUser(data.user ? { id: data.user.id, email: data.user.email, name: data.user.user_metadata?.full_name ?? data.user.user_metadata?.name } : null);
+    });
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (alive) setUser(session?.user ? { id: session.user.id, email: session.user.email, name: session.user.user_metadata?.full_name ?? session.user.user_metadata?.name } : null);
+      router.refresh();
+    });
+    return () => { alive = false; subscription.unsubscribe(); };
+  }, [router]);
+
+  async function signOut() {
+    const supabase = createClient();
+    await supabase.auth.signOut();
+    setUser(null);
+    setAccountOpen(false);
+    setOpen(false);
+    router.refresh();
+    router.push("/");
+  }
+
+  const displayName = user?.name?.trim() || user?.email || "Your account";
+  const initial = (user?.name?.trim()?.[0] || user?.email?.[0] || "U").toUpperCase();
+
   return <header className="site-header">
     <div className="header-main page-shell">
       <Link href="/" className="wordmark" aria-label="Marketplace home"><span className="wordmark-mark"><Gavel size={19} strokeWidth={2}/></span><span>BID<span className="wordmark-period">.</span></span></Link>
@@ -13,12 +47,24 @@ export function SiteHeader() {
       <nav className="header-actions" aria-label="Main navigation">
         <Link href="/watchlist"><Heart size={17}/> <span>Watchlist</span></Link>
         <Link href="/messages"><MessageCircle size={17}/> <span>Messages</span></Link>
-        <Link href="/login" className="account-link"><UserRound size={17}/> <span>Sign in</span></Link>
+        {user ? <div className="account-menu-wrap">
+          <button className="account-menu-trigger" type="button" onClick={() => setAccountOpen(!accountOpen)} aria-expanded={accountOpen}>
+            <span className="account-avatar">{initial}</span><span className="account-trigger-label">{displayName}</span><ChevronDown size={14}/>
+          </button>
+          {accountOpen && <div className="account-dropdown">
+            <div className="account-dropdown-user"><strong>{displayName}</strong><small>{user.email}</small></div>
+            <Link href="/account" onClick={() => setAccountOpen(false)}><UserRound size={15}/> Account overview</Link>
+            <Link href="/account/bids" onClick={() => setAccountOpen(false)}><Gavel size={15}/> My Bids</Link>
+            <Link href="/account/orders" onClick={() => setAccountOpen(false)}><Package size={15}/> Orders</Link>
+            <Link href="/seller" onClick={() => setAccountOpen(false)}><Store size={15}/> Seller Workspace</Link>
+            <button type="button" onClick={signOut}><LogOut size={15}/> Sign out</button>
+          </div>}
+        </div> : <Link href="/login" className="account-link"><UserRound size={17}/> <span>Sign in</span></Link>}
         <Link href="/sell" className="sell-header-link"><Store size={16}/> <span>+ Sell</span></Link>
       </nav>
       <button className="mobile-menu" onClick={() => setOpen(!open)} aria-label={open ? "Close menu" : "Open menu"}>{open ? <X/> : <Menu/>}</button>
     </div>
     <div className="category-bar"><nav className="page-shell category-nav"><Link href="/browse">Browse all</Link><Link href="/auctions">Auctions</Link><Link href="/auctions?sort=ending">Ending soon</Link><Link href="/browse?type=fixed">Buy now</Link><Link href="/how-it-works">How bidding works</Link></nav></div>
-    {open && <nav className="mobile-drawer"><Link href="/browse" onClick={()=>setOpen(false)}>Browse all</Link><Link href="/auctions" onClick={()=>setOpen(false)}>Auctions</Link><Link href="/watchlist" onClick={()=>setOpen(false)}>Watchlist</Link><Link href="/messages" onClick={()=>setOpen(false)}>Messages</Link><Link href="/sell" onClick={()=>setOpen(false)}>+ Sell an item</Link><Link href="/login" onClick={()=>setOpen(false)}>Sign in</Link></nav>}
+    {open && <nav className="mobile-drawer"><Link href="/browse" onClick={()=>setOpen(false)}>Browse all</Link><Link href="/auctions" onClick={()=>setOpen(false)}>Auctions</Link><Link href="/watchlist" onClick={()=>setOpen(false)}>Watchlist</Link><Link href="/messages" onClick={()=>setOpen(false)}>Messages</Link><Link href="/sell" onClick={()=>setOpen(false)}>+ Sell an item</Link>{user ? <><Link href="/account" onClick={()=>setOpen(false)}>My account</Link><button type="button" onClick={signOut}>Sign out</button></> : <Link href="/login" onClick={()=>setOpen(false)}>Sign in</Link>}</nav>}
   </header>;
 }
