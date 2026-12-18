@@ -12,6 +12,8 @@ Deno.serve(async (request) => {
 
   const supabase = createClient(url, serviceKey, { auth: { persistSession: false } });
   const activated = await supabase.rpc("activate_due_auctions");
+  const released = await supabase.rpc("release_expired_inventory_reservations");
+  if (released.error) return Response.json({ error: released.error.message }, { status: 500 });
   if (activated.error) return Response.json({ error: activated.error.message }, { status: 500 });
 
   const now = new Date().toISOString();
@@ -24,5 +26,5 @@ Deno.serve(async (request) => {
     results.push({ auctionId: auction.id, result: settled.data, error: settled.error?.message ?? null });
   }
 
-  return Response.json({ activated: activated.data, checked: due.data?.length ?? 0, results });
+  return Response.json({ activated: activated.data, releasedReservations: released.data, checked: due.data?.length ?? 0, results });
 });
