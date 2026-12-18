@@ -152,6 +152,7 @@ create table public.offers (
   amount_minor bigint not null check (amount_minor > 0),
   status public.offer_status not null default 'PENDING',
   expires_at timestamptz not null,
+  order_id uuid references public.orders(id),
   created_at timestamptz not null default now()
 );
 create index offers_listing_buyer_idx on public.offers(listing_id,buyer_id,created_at desc);
@@ -359,6 +360,7 @@ alter table public.bids enable row level security;
 alter table public.auction_events enable row level security;
 alter table public.orders enable row level security;
 alter table public.offers enable row level security;
+alter table public.offer_events enable row level security;
 alter table public.watchlists enable row level security;
 alter table public.listing_questions enable row level security;
 alter table public.listing_answers enable row level security;
@@ -375,10 +377,16 @@ create policy "Owners can create draft listings" on public.listings for insert t
 create policy "Owners can update own drafts" on public.listings for update to authenticated using (seller_id=auth.uid() and status in ('DRAFT','PENDING_REVIEW')) with check (seller_id=auth.uid() and status in ('DRAFT','PENDING_REVIEW'));
 create policy "Public can read listing images" on public.listing_images for select using (exists(select 1 from public.listings l where l.id=listing_id and l.status in ('ACTIVE','SCHEDULED','ENDED','SOLD','UNSOLD')));
 create policy "Users can read public seller profiles" on public.seller_profiles for select using (true);
-create policy "Users can manage own seller profile" on public.seller_profiles for all to authenticated using (user_id=auth.uid()) with check (user_id=auth.uid());
+create policy "Users can read own seller profile" on public.seller_profiles for select to authenticated using (user_id=auth.uid());
+create policy "Users can create own seller profile" on public.seller_profiles for insert to authenticated with check (user_id=auth.uid());
+create policy "Users can update own seller profile" on public.seller_profiles for update to authenticated using (user_id=auth.uid()) with check (user_id=auth.uid());
+revoke update on public.seller_profiles from anon,authenticated;
+grant update(seller_type,store_name,bio,is_accepting_orders) on public.seller_profiles to authenticated;
 revoke select on public.profiles from anon,authenticated;
 grant select(id,display_name,username,avatar_path,account_status,created_at) on public.profiles to anon,authenticated;
 create policy "Users update own profile" on public.profiles for update to authenticated using (id=auth.uid()) with check (id=auth.uid());
+revoke update on public.profiles from anon,authenticated;
+grant update(display_name,username,avatar_path) on public.profiles to authenticated;
 revoke select on public.auctions from anon,authenticated;
 grant select(id,listing_id,status,starting_price_minor,current_price_minor,min_increment_minor,buy_now_price_minor,buy_now_policy,starts_at,ends_at,bid_count,bidder_count,extension_count,version,created_at,updated_at) on public.auctions to anon,authenticated;
 revoke select on public.bids from anon,authenticated;
@@ -395,6 +403,7 @@ create policy "Members send messages" on public.messages for insert to authentic
 create policy "Users read own notifications" on public.notifications for select to authenticated using (user_id=auth.uid());
 create policy "Users update own notifications" on public.notifications for update to authenticated using (user_id=auth.uid()) with check (user_id=auth.uid());
 create policy "Users read own offers" on public.offers for select to authenticated using (buyer_id=auth.uid() or seller_id=auth.uid());
+create policy "Users read events for own offers" on public.offer_events for select to authenticated using (exists(select 1 from public.offers o where o.id=offer_id and (o.buyer_id=auth.uid() or o.seller_id=auth.uid())));
 
 revoke insert,update,delete on public.bids from anon,authenticated;
 revoke insert,update,delete on public.auctions from anon,authenticated;
@@ -460,6 +469,153 @@ end;
 $;
 revoke all on function public.create_listing_with_auction(jsonb,jsonb) from public;
 grant execute on function public.create_listing_with_auction(jsonb,jsonb) to authenticated;
+
+
+create table public.offer_events (
+  id uuid primary key default gen_random_uuid(),
+  offer_id uuid not null references public.offers(id) on delete cascade,
+  actor_id uuid references public.profiles(id),
+  action text not null,
+  amount_minor bigint,
+  created_at timestamptz not null default now()
+);
+create unique index one_open_offer_per_buyer_listing on public.offers(listing_id,buyer_id) where status in ('PENDING','COUNTERED');
+
+create or replace function public.purchase_fixed_price_listing(p_listing_id uuid,p_quantity int,p_idempotency_key uuid)
+returns jsonb language plpgsql security definer set search_path=public
+as $
+declare
+  v_user uuid:=auth.uid(); v_listing public.listings%rowtype; v_order uuid; v_cached jsonb; v_total bigint;
+begin
+  if v_user is null then raise exception 'Authentication required'; end if;
+  if p_quantity is null or p_quantity<1 or p_idempotency_key is null then raise exception 'Invalid purchase request'; end if;
+  select result into v_cached from public.idempotency_records where user_id=v_user and idempotency_key=p_idempotency_key and operation='FIXED_PURCHASE';
+  if v_cached is not null then return v_cached; end if;
+  select * into v_listing from public.listings where id=p_listing_id for update;
+  if not found or v_listing.status<>'ACTIVE' or v_listing.listing_type<>'FIXED_PRICE' then raise exception 'Listing is not available for purchase'; end if;
+  if v_listing.seller_id=v_user then raise exception 'You cannot purchase your own listing'; end if;
+  if v_listing.quantity<p_quantity then raise exception 'Not enough quantity is available'; end if;
+  v_total:=v_listing.fixed_price_minor*p_quantity;
+  insert into public.orders(listing_id,buyer_id,seller_id,item_subtotal_minor,payment_due_at)
+  values(v_listing.id,v_user,v_listing.seller_id,v_total,clock_timestamp()+interval '24 hours') returning id into v_order;
+  update public.listings set quantity=quantity-p_quantity,status=case when quantity-p_quantity=0 then 'SOLD'::public.listing_status else status end,updated_at=clock_timestamp() where id=v_listing.id;
+  v_cached:=jsonb_build_object('success',true,'orderId',v_order,'totalMinor',v_total);
+  insert into public.idempotency_records(user_id,idempotency_key,operation,result) values(v_user,p_idempotency_key,'FIXED_PURCHASE',v_cached);
+  return v_cached;
+end;
+$;
+
+create or replace function public.submit_offer(p_listing_id uuid,p_amount_minor bigint,p_idempotency_key uuid)
+returns jsonb language plpgsql security definer set search_path=public
+as $
+declare
+  v_user uuid:=auth.uid(); v_listing public.listings%rowtype; v_offer uuid; v_cached jsonb;
+begin
+  if v_user is null then raise exception 'Authentication required'; end if;
+  if p_amount_minor is null or p_amount_minor<=0 or p_idempotency_key is null then raise exception 'Invalid offer'; end if;
+  select result into v_cached from public.idempotency_records where user_id=v_user and idempotency_key=p_idempotency_key and operation='SUBMIT_OFFER';
+  if v_cached is not null then return v_cached; end if;
+  select * into v_listing from public.listings where id=p_listing_id for update;
+  if not found or v_listing.status<>'ACTIVE' or v_listing.listing_type<>'FIXED_PRICE' or not v_listing.offer_enabled then raise exception 'Offers are not available for this listing'; end if;
+  if v_listing.seller_id=v_user then raise exception 'You cannot make an offer on your own listing'; end if;
+  if p_amount_minor>=v_listing.fixed_price_minor then raise exception 'Offer must be lower than the asking price'; end if;
+  insert into public.offers(listing_id,buyer_id,seller_id,amount_minor,status,expires_at)
+  values(v_listing.id,v_user,v_listing.seller_id,p_amount_minor,'PENDING',clock_timestamp()+interval '48 hours') returning id into v_offer;
+  insert into public.offer_events(offer_id,actor_id,action,amount_minor) values(v_offer,v_user,'SUBMITTED',p_amount_minor);
+  v_cached:=jsonb_build_object('success',true,'offerId',v_offer);
+  insert into public.idempotency_records(user_id,idempotency_key,operation,result) values(v_user,p_idempotency_key,'SUBMIT_OFFER',v_cached);
+  return v_cached;
+end;
+$;
+
+create or replace function public.respond_to_offer(p_offer_id uuid,p_action text,p_counter_amount_minor bigint default null)
+returns jsonb language plpgsql security definer set search_path=public
+as $
+declare
+  v_user uuid:=auth.uid(); v_offer public.offers%rowtype; v_listing public.listings%rowtype; v_order uuid;
+begin
+  if v_user is null then raise exception 'Authentication required'; end if;
+  select * into v_offer from public.offers where id=p_offer_id for update;
+  if not found or v_offer.status not in ('PENDING','COUNTERED') or v_offer.expires_at<=clock_timestamp() then raise exception 'Offer is no longer active'; end if;
+  select * into v_listing from public.listings where id=v_offer.listing_id for update;
+  if p_action='DECLINE' and v_user=v_offer.seller_id then
+    update public.offers set status='DECLINED' where id=p_offer_id;
+    insert into public.offer_events(offer_id,actor_id,action,amount_minor) values(p_offer_id,v_user,'DECLINED',v_offer.amount_minor);
+    return jsonb_build_object('success',true,'status','DECLINED');
+  elsif p_action='COUNTER' and v_user=v_offer.seller_id then
+    if p_counter_amount_minor is null or p_counter_amount_minor<=v_offer.amount_minor or p_counter_amount_minor>=v_listing.fixed_price_minor then raise exception 'Enter a valid counteroffer amount'; end if;
+    update public.offers set status='COUNTERED',amount_minor=p_counter_amount_minor,expires_at=clock_timestamp()+interval '24 hours' where id=p_offer_id;
+    insert into public.offer_events(offer_id,actor_id,action,amount_minor) values(p_offer_id,v_user,'COUNTERED',p_counter_amount_minor);
+    return jsonb_build_object('success',true,'status','COUNTERED');
+  elsif (p_action='ACCEPT' and v_user=v_offer.seller_id and v_offer.status='PENDING') or (p_action='ACCEPT_COUNTER' and v_user=v_offer.buyer_id and v_offer.status='COUNTERED') then
+    if v_listing.status<>'ACTIVE' or v_listing.quantity<1 then raise exception 'Item is no longer available'; end if;
+    insert into public.orders(listing_id,buyer_id,seller_id,item_subtotal_minor,payment_due_at)
+    values(v_listing.id,v_offer.buyer_id,v_offer.seller_id,v_offer.amount_minor,clock_timestamp()+interval '24 hours') returning id into v_order;
+    update public.listings set quantity=quantity-1,status=case when quantity=1 then 'SOLD'::public.listing_status else status end,updated_at=clock_timestamp() where id=v_listing.id;
+    update public.offers set status='CONVERTED_TO_ORDER',order_id=v_order where id=p_offer_id;
+    insert into public.offer_events(offer_id,actor_id,action,amount_minor) values(p_offer_id,v_user,'ACCEPTED',v_offer.amount_minor);
+    return jsonb_build_object('success',true,'status','CONVERTED_TO_ORDER','orderId',v_order);
+  end if;
+  raise exception 'You are not allowed to perform that offer action';
+end;
+$;
+
+create or replace function public.admin_review_listing(p_listing_id uuid,p_approve boolean)
+returns jsonb language plpgsql security definer set search_path=public
+as $
+declare v_listing public.listings%rowtype; v_now timestamptz:=clock_timestamp(); v_new_status public.listing_status;
+begin
+  if coalesce(auth.jwt()->'app_metadata'->>'role','')<>'admin' then raise exception 'Admin access required'; end if;
+  select * into v_listing from public.listings where id=p_listing_id for update;
+  if not found or v_listing.status<>'PENDING_REVIEW' then raise exception 'Listing is not awaiting review'; end if;
+  if not p_approve then
+    update public.listings set status='REJECTED',updated_at=v_now where id=p_listing_id;
+    update public.auctions set status='CANCELLED',updated_at=v_now where listing_id=p_listing_id;
+    return jsonb_build_object('success',true,'status','REJECTED');
+  end if;
+  if exists(select 1 from public.auctions where listing_id=p_listing_id and starts_at>v_now) then v_new_status:='SCHEDULED'; else v_new_status:='ACTIVE'; end if;
+  update public.listings set status=v_new_status,published_at=v_now,updated_at=v_now where id=p_listing_id;
+  update public.auctions set status=case when starts_at>v_now then 'SCHEDULED'::public.auction_status else 'ACTIVE'::public.auction_status end,updated_at=v_now where listing_id=p_listing_id;
+  return jsonb_build_object('success',true,'status',v_new_status);
+end;
+$;
+
+create or replace function public.settle_auction(p_auction_id uuid)
+returns jsonb language plpgsql security definer set search_path=public
+as $
+declare v_a public.auctions%rowtype; v_winner uuid; v_amount bigint; v_order uuid; v_now timestamptz:=clock_timestamp();
+begin
+  if auth.role()<>'service_role' then raise exception 'Service role required'; end if;
+  select * into v_a from public.auctions where id=p_auction_id for update;
+  if not found then raise exception 'Auction not found'; end if;
+  if v_a.status<>'ACTIVE' then return jsonb_build_object('settled',true,'status',v_a.status); end if;
+  if v_a.ends_at>v_now then return jsonb_build_object('settled',false,'reason','NOT_DUE'); end if;
+  select bidder_id,amount_minor into v_winner,v_amount from public.bids where auction_id=p_auction_id order by amount_minor desc,accepted_at asc limit 1;
+  if v_winner is null or (v_a.reserve_price_minor is not null and v_amount<v_a.reserve_price_minor) then
+    update public.auctions set status='NO_SALE',version=version+1,updated_at=v_now where id=p_auction_id;
+    update public.listings set status='UNSOLD',updated_at=v_now where id=v_a.listing_id;
+    insert into public.auction_events(auction_id,event_type,metadata) values(p_auction_id,'NO_SALE','{}'::jsonb);
+    return jsonb_build_object('settled',true,'status','NO_SALE');
+  end if;
+  insert into public.orders(listing_id,auction_id,buyer_id,seller_id,item_subtotal_minor,payment_due_at)
+  select l.id,v_a.id,v_winner,l.seller_id,v_amount,v_now+interval '24 hours' from public.listings l where l.id=v_a.listing_id
+  returning id into v_order;
+  update public.auctions set status='AWAITING_PAYMENT',winner_id=v_winner,version=version+1,updated_at=v_now where id=p_auction_id;
+  update public.listings set status='ENDED',updated_at=v_now where id=v_a.listing_id;
+  insert into public.auction_events(auction_id,event_type,metadata) values(p_auction_id,'WINNER_DECLARED',jsonb_build_object('order_id',v_order));
+  return jsonb_build_object('settled',true,'status','AWAITING_PAYMENT','orderId',v_order);
+end;
+$;
+revoke all on function public.purchase_fixed_price_listing(uuid,int,uuid) from public;
+grant execute on function public.purchase_fixed_price_listing(uuid,int,uuid) to authenticated;
+revoke all on function public.submit_offer(uuid,bigint,uuid) from public;
+grant execute on function public.submit_offer(uuid,bigint,uuid) to authenticated;
+revoke all on function public.respond_to_offer(uuid,text,bigint) from public;
+grant execute on function public.respond_to_offer(uuid,text,bigint) to authenticated;
+revoke all on function public.admin_review_listing(uuid,boolean) from public;
+grant execute on function public.admin_review_listing(uuid,boolean) to authenticated;
+revoke all on function public.settle_auction(uuid) from public;
+grant execute on function public.settle_auction(uuid) to service_role;
 
 create or replace function public.get_public_auction(p_auction_id uuid)
 returns jsonb language sql stable security definer set search_path=public
