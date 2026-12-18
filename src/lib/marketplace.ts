@@ -17,6 +17,7 @@ function mapRow(row: Row, client: Awaited<ReturnType<typeof createClient>>): Lis
   return {
     id: row.id,
     auctionId: auction?.id,
+    sellerId: row.seller_id,
     slug: row.slug,
     title: row.title,
     category: category?.name ?? "Other permitted items",
