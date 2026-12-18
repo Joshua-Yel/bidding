@@ -5,7 +5,8 @@ import { peso } from "@/lib/types";
 export function BidPanel({listingId,currentPrice,minIncrement,buyNowPrice,isDemo,isScheduled}:{listingId:string;currentPrice:number;minIncrement:number;buyNowPrice?:number;isDemo?:boolean;isScheduled?:boolean}) {
   const [amount,setAmount]=useState(String(currentPrice+minIncrement));
   const [message,setMessage]=useState("");
-  const [busy,setBusy]=useState(false);\n  useEffect(()=>{setAmount(String(currentPrice+minIncrement));},[currentPrice,minIncrement]);
+  const [busy,setBusy]=useState(false);
+  useEffect(()=>{setAmount(String(currentPrice+minIncrement));},[currentPrice,minIncrement]);
   async function callRpc(name:"place_bid"|"buy_now"){
     if(isDemo){setMessage("This is a sample listing. Live transactions are not enabled.");return;}if(isScheduled){setMessage("Bidding opens when the scheduled auction starts.");return;}
     setBusy(true);setMessage("");
