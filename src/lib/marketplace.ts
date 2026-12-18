@@ -16,6 +16,7 @@ function mapRow(row: Row, client: Awaited<ReturnType<typeof createClient>>): Lis
   const auctionType = type !== "FIXED_PRICE";
   return {
     id: row.id,
+    auctionId: auction?.id,
     slug: row.slug,
     title: row.title,
     category: category?.name ?? "Other permitted items",
