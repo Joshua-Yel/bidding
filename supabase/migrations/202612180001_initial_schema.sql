@@ -157,6 +157,17 @@ create table public.offers (
 );
 create index offers_listing_buyer_idx on public.offers(listing_id,buyer_id,created_at desc);
 
+create table public.offer_events (
+  id uuid primary key default gen_random_uuid(),
+  offer_id uuid not null references public.offers(id) on delete cascade,
+  actor_id uuid references public.profiles(id),
+  action text not null,
+  amount_minor bigint,
+  created_at timestamptz not null default now()
+);
+alter table public.offer_events enable row level security;
+
+
 create table public.watchlists (
   user_id uuid not null references public.profiles(id) on delete cascade,
   listing_id uuid not null references public.listings(id) on delete cascade,
@@ -475,14 +486,6 @@ revoke all on function public.create_listing_with_auction(jsonb,jsonb) from publ
 grant execute on function public.create_listing_with_auction(jsonb,jsonb) to authenticated;
 
 
-create table public.offer_events (
-  id uuid primary key default gen_random_uuid(),
-  offer_id uuid not null references public.offers(id) on delete cascade,
-  actor_id uuid references public.profiles(id),
-  action text not null,
-  amount_minor bigint,
-  created_at timestamptz not null default now()
-);
 create unique index one_open_offer_per_buyer_listing on public.offers(listing_id,buyer_id) where status in ('PENDING','COUNTERED');
 
 create or replace function public.purchase_fixed_price_listing(p_listing_id uuid,p_quantity int,p_idempotency_key uuid)
