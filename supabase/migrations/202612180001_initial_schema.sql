@@ -775,6 +775,32 @@ $;
 revoke all on function public.activate_due_auctions() from public;
 grant execute on function public.activate_due_auctions() to service_role;
 
+
+create or replace function public.broadcast_auction_update()
+returns trigger language plpgsql security definer set search_path=public,realtime
+as $
+begin
+  perform realtime.send(
+    jsonb_build_object(
+      'auctionId',new.id,
+      'currentPriceMinor',new.current_price_minor,
+      'bidCount',new.bid_count,
+      'bidderCount',new.bidder_count,
+      'endsAt',new.ends_at,
+      'reserveMet',new.reserve_met_at is not null,
+      'version',new.version,
+      'status',new.status
+    ),
+    'auction.updated',
+    'auction:'||new.id::text,
+    false
+  );
+  return new;
+end;
+$;
+create trigger auctions_broadcast_update after update on public.auctions
+for each row execute function public.broadcast_auction_update();
+
 create or replace function public.get_public_auction(p_auction_id uuid)
 returns jsonb language sql stable security definer set search_path=public
 as $$
