@@ -3,7 +3,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(8);
+select extensions.plan(9);
 
 -- Isolated users and category for the transaction tests.
 insert into auth.users (
@@ -167,6 +167,16 @@ select extensions.is(
   (select quantity from public.listings where id = '00000000-0000-4000-8000-000000000033'),
   1,
   'Valid fixed-price buyer transaction can decrement listing inventory'
+);
+select extensions.ok(
+  exists (
+    select 1
+    from public.orders o
+    join public.listing_snapshots s on s.order_id = o.id
+    where o.listing_id = '00000000-0000-4000-8000-000000000033'
+      and o.buyer_id = '00000000-0000-4000-8000-000000000012'
+  ),
+  'Order snapshot is written after the order row is created'
 );
 
 -- A suspended account must not be able to submit a new offer.
