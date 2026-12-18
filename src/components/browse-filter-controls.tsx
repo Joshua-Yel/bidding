@@ -1,10 +1,10 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { FormEvent } from "react";
+import type { FormEvent, ReactNode } from "react";
 
 type Category = { slug: string; name: string };
-type Props = { q: string; type?: string; category?: string; condition?: string; sort?: string; categories: Category[]; itemCount: number; children: React.ReactNode };
+type Props = { q: string; type?: string; category?: string; condition?: string; sort?: string; categories: Category[]; itemCount: number; children: ReactNode };
 
 export function BrowseFilterControls({q,type,category,condition,sort,categories,itemCount,children}:Props) {
   const router = useRouter();
@@ -34,6 +34,7 @@ export function BrowseFilterControls({q,type,category,condition,sort,categories,
         <select name="sort" defaultValue={sort??"recommended"} aria-label="Sort results"><option value="recommended">Recommended</option><option value="ending">Ending soon</option><option value="price">Price: low to high</option></select>
         <button className="sort-apply" type="submit">Sort</button>
       </form>
+      {children}
     </section>
   </div>;
 }
