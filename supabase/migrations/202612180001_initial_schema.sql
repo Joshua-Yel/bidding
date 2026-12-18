@@ -402,6 +402,168 @@ begin
 end;
 $$;
 
+
+create table public.addresses (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  recipient_name text not null,
+  phone text not null,
+  address_line_1 text not null,
+  address_line_2 text,
+  barangay text,
+  city text not null,
+  province text not null,
+  postal_code text not null,
+  country char(2) not null default 'PH',
+  is_default boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index addresses_user_idx on public.addresses(user_id);
+create table public.verification_documents (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id),
+  document_type text not null,
+  storage_path text not null,
+  status text not null default 'PENDING' check (status in ('PENDING','APPROVED','REJECTED')),
+  reviewer_id uuid references public.profiles(id),
+  reviewed_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create table public.payments (
+  id uuid primary key default gen_random_uuid(),
+  order_id uuid not null references public.orders(id),
+  provider text not null,
+  provider_reference text,
+  status text not null default 'PENDING' check (status in ('PENDING','AUTHORIZED','CAPTURED','FAILED','REFUNDED','PARTIALLY_REFUNDED','CHARGEBACK')),
+  amount_minor bigint not null check (amount_minor>0),
+  currency char(3) not null default 'PHP',
+  idempotency_key text,
+  provider_payload jsonb not null default '{}'::jsonb,
+  confirmed_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create unique index payments_provider_reference_unique on public.payments(provider,provider_reference) where provider_reference is not null;
+create table public.payouts (
+  id uuid primary key default gen_random_uuid(),
+  order_id uuid not null references public.orders(id),
+  seller_id uuid not null references public.profiles(id),
+  provider text,
+  provider_reference text,
+  status text not null default 'PENDING' check (status in ('PENDING','PROCESSING','PAID','FAILED','HELD','REVERSED')),
+  amount_minor bigint not null check (amount_minor>=0),
+  currency char(3) not null default 'PHP',
+  paid_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create table public.shipments (
+  id uuid primary key default gen_random_uuid(),
+  order_id uuid not null references public.orders(id),
+  carrier text,
+  tracking_number text,
+  status text not null default 'PENDING' check (status in ('PENDING','PREPARING','SHIPPED','IN_TRANSIT','DELIVERED','RETURNED','LOST')),
+  shipping_fee_minor bigint not null default 0 check (shipping_fee_minor>=0),
+  shipped_at timestamptz,
+  delivered_at timestamptz,
+  tracking_url text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create table public.inventory_reservations (
+  id uuid primary key default gen_random_uuid(),
+  listing_id uuid not null references public.listings(id),
+  buyer_id uuid not null references public.profiles(id),
+  order_id uuid not null references public.orders(id),
+  quantity int not null check (quantity>0),
+  status text not null default 'ACTIVE' check (status in ('ACTIVE','CONSUMED','RELEASED','EXPIRED')),
+  expires_at timestamptz not null,
+  created_at timestamptz not null default now()
+);
+create table public.reviews (
+  id uuid primary key default gen_random_uuid(),
+  order_id uuid not null references public.orders(id),
+  reviewer_id uuid not null references public.profiles(id),
+  reviewee_id uuid not null references public.profiles(id),
+  rating int not null check (rating between 1 and 5),
+  comment text,
+  status text not null default 'PUBLISHED' check (status in ('PENDING','PUBLISHED','HIDDEN')),
+  created_at timestamptz not null default now(),
+  unique(order_id,reviewer_id)
+);
+create table public.disputes (
+  id uuid primary key default gen_random_uuid(),
+  order_id uuid not null references public.orders(id),
+  opened_by uuid not null references public.profiles(id),
+  reason text not null,
+  description text not null,
+  status text not null default 'OPEN' check (status in ('OPEN','UNDER_REVIEW','RESOLVED','REJECTED','CLOSED')),
+  resolution text,
+  assigned_to uuid references public.profiles(id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create table public.dispute_evidence (
+  id uuid primary key default gen_random_uuid(),
+  dispute_id uuid not null references public.disputes(id) on delete cascade,
+  uploaded_by uuid not null references public.profiles(id),
+  storage_path text not null,
+  description text,
+  created_at timestamptz not null default now()
+);
+create table public.reports (
+  id uuid primary key default gen_random_uuid(),
+  reporter_id uuid not null references public.profiles(id),
+  target_type text not null check (target_type in ('USER','LISTING','MESSAGE','QUESTION')),
+  target_id uuid not null,
+  reason text not null,
+  details text,
+  status text not null default 'OPEN' check (status in ('OPEN','REVIEWING','ACTIONED','DISMISSED')),
+  created_at timestamptz not null default now()
+);
+create table public.audit_logs (
+  id uuid primary key default gen_random_uuid(),
+  actor_id uuid references public.profiles(id),
+  action text not null,
+  entity_type text not null,
+  entity_id uuid,
+  metadata jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+create table public.outbox_events (
+  id uuid primary key default gen_random_uuid(),
+  event_type text not null,
+  aggregate_type text not null,
+  aggregate_id uuid not null,
+  payload jsonb not null,
+  status text not null default 'PENDING' check (status in ('PENDING','PROCESSING','PUBLISHED','FAILED')),
+  attempts int not null default 0,
+  available_at timestamptz not null default now(),
+  processed_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index outbox_pending_idx on public.outbox_events(status,available_at) where status in ('PENDING','FAILED');
+create table public.listing_snapshots (
+  order_id uuid primary key references public.orders(id) on delete cascade,
+  listing_id uuid not null references public.listings(id),
+  snapshot jsonb not null,
+  created_at timestamptz not null default now()
+);
+
+
+alter table public.addresses enable row level security;
+alter table public.verification_documents enable row level security;
+alter table public.payments enable row level security;
+alter table public.payouts enable row level security;
+alter table public.shipments enable row level security;
+alter table public.inventory_reservations enable row level security;
+alter table public.reviews enable row level security;
+alter table public.disputes enable row level security;
+alter table public.dispute_evidence enable row level security;
+alter table public.reports enable row level security;
+alter table public.audit_logs enable row level security;
+alter table public.outbox_events enable row level security;
+alter table public.listing_snapshots enable row level security;
+
 alter table public.profiles enable row level security;
 alter table public.seller_profiles enable row level security;
 alter table public.categories enable row level security;
@@ -422,6 +584,22 @@ alter table public.messages enable row level security;
 alter table public.notifications enable row level security;
 alter table public.idempotency_records enable row level security;
 alter table public.offer_events enable row level security;
+
+
+create policy "Users manage their own addresses" on public.addresses for all to authenticated using (user_id=auth.uid()) with check (user_id=auth.uid());
+create policy "Users read their verification submissions" on public.verification_documents for select to authenticated using (user_id=auth.uid());
+create policy "Order participants read payment records" on public.payments for select to authenticated using (exists(select 1 from public.orders o where o.id=order_id and (o.buyer_id=auth.uid() or o.seller_id=auth.uid())));
+create policy "Sellers read their payout records" on public.payouts for select to authenticated using (seller_id=auth.uid());
+create policy "Order participants read shipment records" on public.shipments for select to authenticated using (exists(select 1 from public.orders o where o.id=order_id and (o.buyer_id=auth.uid() or o.seller_id=auth.uid())));
+create policy "Order participants read listing snapshots" on public.listing_snapshots for select to authenticated using (exists(select 1 from public.orders o where o.id=order_id and (o.buyer_id=auth.uid() or o.seller_id=auth.uid())));
+create policy "Public can read published reviews" on public.reviews for select using (status='PUBLISHED');
+create policy "Order participants can open disputes" on public.disputes for insert to authenticated with check (opened_by=auth.uid() and exists(select 1 from public.orders o where o.id=order_id and (o.buyer_id=auth.uid() or o.seller_id=auth.uid())));
+create policy "Dispute participants read disputes" on public.disputes for select to authenticated using (exists(select 1 from public.orders o where o.id=order_id and (o.buyer_id=auth.uid() or o.seller_id=auth.uid())));
+create policy "Dispute participants read evidence" on public.dispute_evidence for select to authenticated using (exists(select 1 from public.disputes d join public.orders o on o.id=d.order_id where d.id=dispute_id and (o.buyer_id=auth.uid() or o.seller_id=auth.uid())));
+create policy "Dispute participants upload evidence" on public.dispute_evidence for insert to authenticated with check (uploaded_by=auth.uid() and exists(select 1 from public.disputes d join public.orders o on o.id=d.order_id where d.id=dispute_id and (o.buyer_id=auth.uid() or o.seller_id=auth.uid())));
+create policy "Users read their own reports" on public.reports for select to authenticated using (reporter_id=auth.uid());
+create policy "Users submit reports" on public.reports for insert to authenticated with check (reporter_id=auth.uid());
+create policy "Admins read audit logs" on public.audit_logs for select to authenticated using (coalesce(auth.jwt()->'app_metadata'->>'role','')='admin');
 
 create policy "Public can read active categories" on public.categories for select using (is_active=true);
 create policy "Public can read published listings" on public.listings for select using (status in ('ACTIVE','SCHEDULED','ENDED','SOLD','UNSOLD'));
@@ -868,6 +1046,22 @@ revoke all on function public.start_conversation(uuid) from public;
 grant execute on function public.start_conversation(uuid) to authenticated;
 revoke all on function public.answer_listing_question(uuid,text) from public;
 grant execute on function public.answer_listing_question(uuid,text) to authenticated;
+
+
+create or replace function public.capture_order_listing_snapshot()
+returns trigger language plpgsql security definer set search_path=public
+as $
+declare v_listing public.listings%rowtype;
+begin
+ select * into v_listing from public.listings where id=new.listing_id;
+ new.currency:='PHP';
+ insert into public.listing_snapshots(order_id,listing_id,snapshot)
+ values(new.id,new.listing_id,jsonb_build_object('title',v_listing.title,'slug',v_listing.slug,'description',v_listing.description,'condition',v_listing.condition,'category_id',v_listing.category_id,'seller_id',v_listing.seller_id,'location_city',v_listing.location_city,'shipping_details',v_listing.shipping_details,'captured_at',clock_timestamp()));
+ return new;
+end;
+$;
+create trigger orders_capture_listing_snapshot before insert on public.orders
+for each row execute function public.capture_order_listing_snapshot();
 
 create or replace function public.get_public_auction(p_auction_id uuid)
 returns jsonb language sql stable security definer set search_path=public
