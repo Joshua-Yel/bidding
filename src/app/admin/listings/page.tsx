@@ -1,0 +1,12 @@
+"use client";
+import { useEffect,useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+
+type ListingRow={id:string;title:string;description:string;status:string;listing_type:string;condition:string;location_city:string;created_at:string;categories?:{name:string}|null};
+export default function ListingModeration(){
+ const [rows,setRows]=useState<ListingRow[]>([]);const [message,setMessage]=useState("Checking administrator access…");const [admin,setAdmin]=useState(false);const [busy,setBusy]=useState<string|null>(null);
+ async function load(){const supabase=createClient();const {data:{user}}=await supabase.auth.getUser();if(user?.app_metadata?.role!=="admin"){setMessage("This workspace is restricted to marketplace administrators.");return;}setAdmin(true);const {data,error}=await supabase.from("listings").select("id,title,description,status,listing_type,condition,location_city,created_at,categories(name)").eq("status","PENDING_REVIEW").order("created_at");if(error)setMessage(error.message);else{setRows(data??[]);setMessage(data?.length?"":"No listings are waiting for review.");}}
+ useEffect(()=>{load().catch(e=>setMessage(e.message));},[]);
+ async function review(id:string,approve:boolean){setBusy(id);try{const supabase=createClient();const {error}=await supabase.rpc("admin_review_listing",{p_listing_id:id,p_approve:approve});if(error)throw error;setRows(items=>items.filter(x=>x.id!==id));setMessage(approve?"Listing approved.":"Listing rejected.");}catch(e){setMessage(e instanceof Error?e.message:"Review failed.");}finally{setBusy(null);}}
+ return <main className="page-shell"><div className="page-heading"><span className="eyebrow">PLATFORM OPERATIONS</span><h1>Listing review</h1><p>Review listings before they appear in the public marketplace.</p></div>{admin&&rows.map(row=><article className="moderation-card" key={row.id}><div><span className="eyebrow">{row.categories?.name??"Uncategorized"} · {row.listing_type.replaceAll("_"," ")}</span><h2>{row.title}</h2><p>{row.description}</p><small>{row.condition.replaceAll("_"," ")} · {row.location_city}</small></div><div className="moderation-actions"><button className="button button-dark" disabled={busy===row.id} onClick={()=>review(row.id,true)}>Approve</button><button className="button button-outline" disabled={busy===row.id} onClick={()=>review(row.id,false)}>Reject</button></div></article>)}{message&&<div className="empty-state">{message}</div>}</main>;
+}
