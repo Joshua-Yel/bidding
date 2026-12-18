@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";\nimport { useRouter } from "next/navigation";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Heart } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
