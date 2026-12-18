@@ -5,6 +5,7 @@ export type AuctionStatus = "SCHEDULED" | "ACTIVE" | "AWAITING_PAYMENT" | "ENDED
 export type Listing = {
   id: string;
   auctionId?: string;
+  sellerId?: string;
   slug: string;
   title: string;
   category: string;
