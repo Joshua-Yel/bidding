@@ -174,9 +174,9 @@ create table public.auction_resolutions (
   seller_id uuid not null references public.profiles(id),
   resolution text not null check (resolution in ('OFFER_TO_NEXT_BIDDER','RELIST','END_WITHOUT_SALE')),
   status text not null default 'OPEN' check (status in ('OPEN','COMPLETED','EXPIRED')),
-  created_at timestamptz not null default now(),
-  unique(auction_id)
+  created_at timestamptz not null default now()
 );
+create unique index one_open_resolution_per_auction on public.auction_resolutions(auction_id) where status='OPEN';
 create table public.successor_offers (
   id uuid primary key default gen_random_uuid(),
   auction_id uuid not null references public.auctions(id),
@@ -627,7 +627,7 @@ begin
   if not found then raise exception 'Auction not found'; end if;
   if v_a.status<>'ACTIVE' then return jsonb_build_object('settled',true,'status',v_a.status); end if;
   if v_a.ends_at>v_now then return jsonb_build_object('settled',false,'reason','NOT_DUE'); end if;
-  select bidder_id,amount_minor into v_winner,v_amount from public.bids where auction_id=p_auction_id order by amount_minor desc,accepted_at asc limit 1;
+  select b.bidder_id,b.amount_minor into v_winner,v_amount from public.bids b join public.profiles p on p.id=b.bidder_id and p.account_status='ACTIVE' where b.auction_id=p_auction_id order by b.amount_minor desc,b.accepted_at asc limit 1;
   if v_winner is null or (v_a.reserve_price_minor is not null and v_amount<v_a.reserve_price_minor) then
     update public.auctions set status='NO_SALE',version=version+1,updated_at=v_now where id=p_auction_id;
     update public.listings set status='UNSOLD',updated_at=v_now where id=v_a.listing_id;
@@ -691,7 +691,7 @@ begin
    if not found or v_order.payment_due_at>v_now then raise exception 'Winner payment deadline has not passed'; end if;
    update public.orders set status='PAYMENT_EXPIRED',updated_at=v_now where id=v_order.id;
  end if;
- select * into v_existing from public.auction_resolutions where auction_id=p_auction_id;
+ select * into v_existing from public.auction_resolutions where auction_id=p_auction_id and status='OPEN' order by created_at desc limit 1;
  if found then
    if v_existing.resolution<>p_resolution or v_existing.status<>'OPEN' then raise exception 'A different resolution is already active'; end if;
    v_resolution:=v_existing.id;
