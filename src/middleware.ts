@@ -14,7 +14,7 @@ export async function middleware(request: NextRequest) {
     pathname === "/admin" || pathname.startsWith("/admin/");
 
   let response = NextResponse.next({ request });
-  type CookieOptions = Parameters<NextResponse["cookies"]["set"]>[2];
+  type CookieOptions = { path?: string; domain?: string; maxAge?: number; expires?: Date; httpOnly?: boolean; secure?: boolean; sameSite?: boolean | "lax" | "strict" | "none"; priority?: "low" | "medium" | "high"; partitioned?: boolean };
   const refreshedCookies: { name: string; value: string; options?: CookieOptions }[] = [];
 
   const redirectWithCookies = (url: URL) => {
