@@ -3,7 +3,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(7);
+select extensions.plan(8);
 
 -- Isolated users and category for the transaction tests.
 insert into auth.users (
@@ -139,6 +139,34 @@ select extensions.is(
   (select status::text from public.auctions where id = '00000000-0000-4000-8000-000000000042'),
   'NO_SALE',
   'Original auction remains closed and its history is preserved'
+);
+
+-- A valid buyer purchase must still be allowed to decrement inventory
+-- through the listing guard's narrowly-scoped transaction exception.
+insert into public.listings(
+  id, seller_id, category_id, listing_type, status, title, slug,
+  description, condition, quantity, location_city, shipping_details,
+  fixed_price_minor, offer_enabled
+) values (
+  '00000000-0000-4000-8000-000000000033',
+  '00000000-0000-4000-8000-000000000011',
+  '00000000-0000-4000-8000-000000000021',
+  'FIXED_PRICE', 'ACTIVE', 'Fixed price transaction test item', 'fixed-price-transaction-test-item',
+  'A sufficiently detailed description for the fixed price test fixture.',
+  'USED', 2, 'Quezon City', 'Test shipping arrangement', 10000, true
+);
+
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000012', true);
+select set_config('request.jwt.claim.role', 'authenticated', true);
+select public.purchase_fixed_price_listing(
+  '00000000-0000-4000-8000-000000000033',
+  1,
+  '00000000-0000-4000-8000-000000000062'
+);
+select extensions.is(
+  (select quantity from public.listings where id = '00000000-0000-4000-8000-000000000033'),
+  1,
+  'Valid fixed-price buyer transaction can decrement listing inventory'
 );
 
 -- A suspended account must not be able to submit a new offer.
