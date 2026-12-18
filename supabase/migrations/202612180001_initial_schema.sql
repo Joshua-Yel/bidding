@@ -693,8 +693,14 @@ begin
  end if;
  select * into v_existing from public.auction_resolutions where auction_id=p_auction_id and status='OPEN' order by created_at desc limit 1;
  if found then
-   if v_existing.resolution<>p_resolution or v_existing.status<>'OPEN' then raise exception 'A different resolution is already active'; end if;
-   v_resolution:=v_existing.id;
+   if v_existing.status<>'OPEN' then raise exception 'A resolution has already been completed'; end if;
+   if v_existing.resolution<>p_resolution then
+     if exists(select 1 from public.successor_offers where auction_id=p_auction_id and status='PENDING' and response_deadline>v_now) then raise exception 'A successor invitation is still pending'; end if;
+     update public.auction_resolutions set status='COMPLETED' where id=v_existing.id;
+     insert into public.auction_resolutions(auction_id,seller_id,resolution) values(p_auction_id,v_user,p_resolution) returning id into v_resolution;
+   else
+     v_resolution:=v_existing.id;
+   end if;
  else
    insert into public.auction_resolutions(auction_id,seller_id,resolution) values(p_auction_id,v_user,p_resolution) returning id into v_resolution;
  end if;
