@@ -2,50 +2,79 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 export async function middleware(request: NextRequest) {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  const pathname = request.nextUrl.pathname;
+  const isAuthPage = pathname === "/login" || pathname === "/register";
+  const isProtectedPage =
+    pathname === "/account" || pathname.startsWith("/account/") ||
+    pathname === "/messages" || pathname.startsWith("/messages/") ||
+    pathname === "/watchlist" ||
+    pathname === "/seller" || pathname.startsWith("/seller/") ||
+    pathname === "/admin" || pathname.startsWith("/admin/");
+
   let response = NextResponse.next({ request });
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  const refreshedCookies: { name: string; value: string; options?: Record<string, unknown> }[] = [];
 
-  if (!url || !key) return response;
+  const redirectWithCookies = (url: URL) => {
+    const redirect = NextResponse.redirect(url);
+    refreshedCookies.forEach(({ name, value, options }) => redirect.cookies.set(name, value, options));
+    return redirect;
+  };
 
-  const supabase = createServerClient(url, key, {
+  if (!supabaseUrl || !supabaseKey) {
+    if (isProtectedPage) {
+      const destination = request.nextUrl.clone();
+      destination.pathname = "/login";
+      destination.search = "";
+      destination.searchParams.set("next", pathname + request.nextUrl.search);
+      destination.searchParams.set("reason", "auth-unavailable");
+      return redirectWithCookies(destination);
+    }
+    return response;
+  }
+
+  const supabase = createServerClient(supabaseUrl, supabaseKey, {
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll(cookiesToSet) {
         cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
         response = NextResponse.next({ request });
-        cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
+        cookiesToSet.forEach(({ name, value, options }) => {
+          response.cookies.set(name, value, options);
+          refreshedCookies.push({ name, value, options });
+        });
       }
     }
   });
 
-  const { data: { user } } = await supabase.auth.getUser();
-  const pathname = request.nextUrl.pathname;
-  const authPage = pathname === "/login" || pathname === "/register";
-  const protectedPage = pathname === "/messages" || pathname.startsWith("/messages/") || pathname === "/account" || pathname.startsWith("/account/");
-
-  if (user && authPage) {
-    const destination = request.nextUrl.clone();
-    destination.pathname = "/account";
-    destination.search = "";
-    const redirect = NextResponse.redirect(destination);
-    response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
-    return redirect;
-  }
-
-  if (!user && protectedPage) {
+  const { data: { user }, error } = await supabase.auth.getUser();
+  if (error && isProtectedPage) {
     const destination = request.nextUrl.clone();
     destination.pathname = "/login";
     destination.search = "";
     destination.searchParams.set("next", pathname + request.nextUrl.search);
-    const redirect = NextResponse.redirect(destination);
-    response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
-    return redirect;
+    return redirectWithCookies(destination);
+  }
+
+  if (user && isAuthPage) {
+    const destination = request.nextUrl.clone();
+    destination.pathname = "/account";
+    destination.search = "";
+    return redirectWithCookies(destination);
+  }
+
+  if (!user && isProtectedPage) {
+    const destination = request.nextUrl.clone();
+    destination.pathname = "/login";
+    destination.search = "";
+    destination.searchParams.set("next", pathname + request.nextUrl.search);
+    return redirectWithCookies(destination);
   }
 
   return response;
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"]
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"]
 };
