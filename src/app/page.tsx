@@ -7,13 +7,13 @@ import { AuctionCard } from "@/components/auction-card";
 
 const featured = mockListings.find((item) => item.slug === "vintage-seiko-5-automatic-diver")!;
 const categoryVisuals = [
-  { slug: "electronics", image: "https://images.unsplash.com/photo-1498049794561-7780e7231661?w=320&q=80" },
-  { slug: "fashion", image: "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=320&q=80" },
-  { slug: "home-living", image: "https://images.unsplash.com/photo-1493663284031-b7e3aefcae8e?w=320&q=80" },
-  { slug: "collectibles-hobbies", image: "https://images.unsplash.com/photo-1606503153255-59d8b8b6c5b3?w=320&q=80" },
-  { slug: "sports-outdoors", image: "https://images.unsplash.com/photo-1461896836934-ffe607ba8211?w=320&q=80" },
-  { slug: "automotive-mobility", image: "https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?w=320&q=80" },
-  { slug: "books-media-learning", image: "https://images.unsplash.com/photo-1507842217343-583bb7270b66?w=320&q=80" },
+  { slug: "electronics", image: "/images/products/console.svg" },
+  { slug: "fashion", image: "/images/products/sneakers.svg" },
+  { slug: "home-living", image: "/images/products/lamp.svg" },
+  { slug: "collectibles-hobbies", image: "/images/products/collectible-card.svg" },
+  { slug: "sports-outdoors", image: "/images/products/keyboard.svg" },
+  { slug: "automotive-mobility", image: "/images/products/phone.svg" },
+  { slug: "books-media-learning", image: "/images/products/lens.svg" },
 ];
 
 export default function HomePage() {
