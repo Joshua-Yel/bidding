@@ -563,3 +563,13 @@ body>div{min-height:100vh}
 .route-loading-card i:last-child { height: 11px; width: 48%; }
 @keyframes route-skeleton-pulse { 0%,100% { opacity: .55; } 50% { opacity: 1; } }
 @media (max-width: 760px) { .route-loading-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; } }
+
+.listing-grid-skeleton { padding: 4px 0 34px; }
+.listing-skeleton-card { overflow: hidden; border: 1px solid var(--border-default); border-radius: 12px; background: var(--bg-surface); }
+.listing-skeleton-card > span, .listing-skeleton-card i { display: block; background: #e8eaee; animation: route-skeleton-pulse 1.4s ease-in-out infinite; }
+.listing-skeleton-card > span { aspect-ratio: 4 / 3; }
+.listing-skeleton-card > div { display: grid; gap: 10px; padding: 14px; }
+.listing-skeleton-card i { height: 12px; border-radius: 7px; }
+.listing-skeleton-card i:first-child { width: 86%; }
+.listing-skeleton-card i:nth-child(2) { width: 55%; }
+.listing-skeleton-card i:nth-child(3) { width: 36%; }
