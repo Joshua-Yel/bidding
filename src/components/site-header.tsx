@@ -16,15 +16,19 @@ export function SiteHeader() {
 
   useEffect(() => {
     let alive = true;
-    const supabase = createClient();
-    supabase.auth.getUser().then(({ data }) => {
-      if (alive) setUser(data.user ? { id: data.user.id, email: data.user.email, name: data.user.user_metadata?.full_name ?? data.user.user_metadata?.name } : null);
-    });
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (alive) setUser(session?.user ? { id: session.user.id, email: session.user.email, name: session.user.user_metadata?.full_name ?? session.user.user_metadata?.name } : null);
-      router.refresh();
-    });
-    return () => { alive = false; subscription.unsubscribe(); };
+    let subscription: { unsubscribe: () => void } | undefined;
+    try {
+      const supabase = createClient();
+      supabase.auth.getUser().then(({ data }) => {
+        if (alive) setUser(data.user ? { id: data.user.id, email: data.user.email, name: data.user.user_metadata?.full_name ?? data.user.user_metadata?.name } : null);
+      }).catch(() => { if (alive) setUser(null); });
+      const result = supabase.auth.onAuthStateChange((_event, session) => {
+        if (alive) setUser(session?.user ? { id: session.user.id, email: session.user.email, name: session.user.user_metadata?.full_name ?? session.user.user_metadata?.name } : null);
+        router.refresh();
+      });
+      subscription = result.data.subscription;
+    } catch { setUser(null); }
+    return () => { alive = false; subscription?.unsubscribe(); };
   }, [router]);
 
   async function signOut() {
