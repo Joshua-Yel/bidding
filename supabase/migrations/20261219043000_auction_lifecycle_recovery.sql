@@ -83,7 +83,7 @@ begin
     raise exception 'Your account is not eligible to manage marketplace transactions';
   end if;
 
-  if p_resolution not in ('OFFER_TO_NEXT_BIDDER', 'RELIST', 'END_WITHOUT_SALE') then
+  if p_resolution is null or p_resolution not in ('OFFER_TO_NEXT_BIDDER', 'RELIST', 'END_WITHOUT_SALE') then
     raise exception 'Invalid resolution';
   end if;
 
@@ -536,6 +536,15 @@ begin
     (p_action = 'ACCEPT' and v_user = v_offer.seller_id and v_offer.status = 'PENDING')
     or (p_action = 'ACCEPT_COUNTER' and v_user = v_offer.buyer_id and v_offer.status = 'COUNTERED')
   ) then
+    if not exists (
+      select 1 from public.profiles
+      where id = v_offer.buyer_id and account_status = 'ACTIVE'
+    ) or not exists (
+      select 1 from public.profiles
+      where id = v_offer.seller_id and account_status = 'ACTIVE'
+    ) then
+      raise exception 'Both parties must have active accounts to convert an offer into an order';
+    end if;
     if v_listing.status <> 'ACTIVE' or v_listing.quantity < 1 then
       raise exception 'Item is no longer available';
     end if;
@@ -610,6 +619,9 @@ begin
   end if;
 
   select * into v_l from public.listings where id = v_a.listing_id for update;
+  if not exists (select 1 from public.profiles where id = v_l.seller_id and account_status = 'ACTIVE') then
+    raise exception 'The seller account is not eligible to receive orders';
+  end if;
   if v_a.status <> 'RESOLUTION_REQUIRED' then
     raise exception 'Auction resolution is no longer active';
   end if;
