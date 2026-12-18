@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
 export default function NewListingPage(){
- type CategoryOption={id:string;name:string};\nconst router=useRouter();const [categories,setCategories]=useState<CategoryOption[]>([]);const [type,setType]=useState("AUCTION");const [message,setMessage]=useState("");const [busy,setBusy]=useState(false);
+ type CategoryOption={id:string;name:string};
+const router=useRouter();const [categories,setCategories]=useState<CategoryOption[]>([]);const [type,setType]=useState("AUCTION");const [message,setMessage]=useState("");const [busy,setBusy]=useState(false);
  const [title,setTitle]=useState("");const [description,setDescription]=useState("");const [condition,setCondition]=useState("USED");const [categoryId,setCategoryId]=useState("");const [city,setCity]=useState("");const [shipping,setShipping]=useState("");const [price,setPrice]=useState("");const [increment,setIncrement]=useState("100");const [reserve,setReserve]=useState("");const [buyNow,setBuyNow]=useState("");const [buyPolicy,setBuyPolicy]=useState("UNTIL_FIRST_BID");const [duration,setDuration]=useState("24");const [offer,setOffer]=useState(false);const [imageFile,setImageFile]=useState<File|null>(null);
  useEffect(()=>{try{const supabase=createClient();supabase.from("categories").select("id,name").eq("is_active",true).order("sort_order").then(({data})=>{setCategories((data??[]) as CategoryOption[]);if(data?.[0])setCategoryId(data[0].id);});}catch{setMessage("Supabase is not configured yet.");}},[]);
  async function submit(e:React.FormEvent){e.preventDefault();if(!imageFile){setMessage("Add at least one listing photo.");return;}if(imageFile.size>8*1024*1024){setMessage("The listing photo must be 8 MB or smaller.");return;}setBusy(true);setMessage("");try{const supabase=createClient();const {data:{user}}=await supabase.auth.getUser();if(!user){router.push("/login");return;}
