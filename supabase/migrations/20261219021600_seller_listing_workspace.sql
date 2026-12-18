@@ -88,6 +88,7 @@ begin
  if v_user is null then raise exception 'Authentication required'; end if;
  select * into v_listing from public.listings where id=p_listing_id and seller_id=v_user and status='DRAFT' for update;
  if not found then raise exception 'Only your drafts can be submitted'; end if;
+ if not exists(select 1 from public.listing_images where listing_id=p_listing_id) then raise exception 'Add at least one photo before submitting'; end if;
  if v_listing.listing_type<>'FIXED_PRICE' then
   update public.auctions set starts_at=now(),ends_at=now()+greatest(interval '6 hours',ends_at-starts_at),status='SCHEDULED',updated_at=now() where listing_id=p_listing_id;
   if not found then raise exception 'Auction settings are missing from this draft'; end if;
