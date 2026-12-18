@@ -588,11 +588,13 @@ alter table public.offer_events enable row level security;
 
 create policy "Users manage their own addresses" on public.addresses for all to authenticated using (user_id=auth.uid()) with check (user_id=auth.uid());
 create policy "Users read their verification submissions" on public.verification_documents for select to authenticated using (user_id=auth.uid());
+create policy "Users submit their verification documents" on public.verification_documents for insert to authenticated with check (user_id=auth.uid());
 create policy "Order participants read payment records" on public.payments for select to authenticated using (exists(select 1 from public.orders o where o.id=order_id and (o.buyer_id=auth.uid() or o.seller_id=auth.uid())));
 create policy "Sellers read their payout records" on public.payouts for select to authenticated using (seller_id=auth.uid());
 create policy "Order participants read shipment records" on public.shipments for select to authenticated using (exists(select 1 from public.orders o where o.id=order_id and (o.buyer_id=auth.uid() or o.seller_id=auth.uid())));
 create policy "Order participants read listing snapshots" on public.listing_snapshots for select to authenticated using (exists(select 1 from public.orders o where o.id=order_id and (o.buyer_id=auth.uid() or o.seller_id=auth.uid())));
 create policy "Public can read published reviews" on public.reviews for select using (status='PUBLISHED');
+create policy "Order participants can review each other" on public.reviews for insert to authenticated with check (reviewer_id=auth.uid() and exists(select 1 from public.orders o where o.id=order_id and o.status='COMPLETED' and ((o.buyer_id=auth.uid() and o.seller_id=reviewee_id) or (o.seller_id=auth.uid() and o.buyer_id=reviewee_id))));
 create policy "Order participants can open disputes" on public.disputes for insert to authenticated with check (opened_by=auth.uid() and exists(select 1 from public.orders o where o.id=order_id and (o.buyer_id=auth.uid() or o.seller_id=auth.uid())));
 create policy "Dispute participants read disputes" on public.disputes for select to authenticated using (exists(select 1 from public.orders o where o.id=order_id and (o.buyer_id=auth.uid() or o.seller_id=auth.uid())));
 create policy "Dispute participants read evidence" on public.dispute_evidence for select to authenticated using (exists(select 1 from public.disputes d join public.orders o on o.id=d.order_id where d.id=dispute_id and (o.buyer_id=auth.uid() or o.seller_id=auth.uid())));
@@ -1050,7 +1052,7 @@ grant execute on function public.answer_listing_question(uuid,text) to authentic
 
 create or replace function public.capture_order_listing_snapshot()
 returns trigger language plpgsql security definer set search_path=public
-as $
+as $$
 declare v_listing public.listings%rowtype;
 begin
  select * into v_listing from public.listings where id=new.listing_id;
