@@ -25,7 +25,7 @@ export function ListingCard({ listing }: { listing: Listing }) {
       <Link href={auction ? `/auctions/${listing.slug}` : `/listing/${listing.slug}`} className="card-title">{listing.title}</Link>
       <div className="seller-line">{listing.sellerVerified && <BadgeCheck size={13}/>}<span>{listing.seller}</span><span className="dot">·</span><MapPin size={12}/><span>{listing.location}</span></div>
       <div className="card-price-row"><div><span className="price-caption">{auction ? "Current bid" : "Price"}</span><strong>{peso(listing.currentPrice)}</strong></div>{auction ? <div className="card-bids"><Gavel size={13}/>{listing.bidCount} bids</div> : listing.offerEnabled ? <span className="offer-note">Offers welcome</span> : null}</div>
-      {auction && <div className="card-countdown"><Clock3 size={14}/><span>Ends in {remaining(listing.endsAt)}</span></div>}
+      {auction && <div className="card-countdown"><Clock3 size={14}/><span>{listing.status==="SCHEDULED"?"Starts in":"Ends in"} {remaining(listing.status==="SCHEDULED"?listing.startsAt:listing.endsAt)}</span></div>}
     </div>
     <SaveListingButton listingId={listing.id} isDemo={listing.isDemo}/>
   </article>;
