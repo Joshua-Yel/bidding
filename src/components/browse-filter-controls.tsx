@@ -4,9 +4,9 @@ import { useRouter } from "next/navigation";
 import type { FormEvent } from "react";
 
 type Category = { slug: string; name: string };
-type Props = { q: string; type?: string; category?: string; condition?: string; sort?: string; categories: Category[]; itemCount: number };
+type Props = { q: string; type?: string; category?: string; condition?: string; sort?: string; categories: Category[]; itemCount: number; children: React.ReactNode };
 
-export function BrowseFilterControls({q,type,category,condition,sort,categories,itemCount}:Props) {
+export function BrowseFilterControls({q,type,category,condition,sort,categories,itemCount,children}:Props) {
   const router = useRouter();
   function navigate(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();
