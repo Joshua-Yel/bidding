@@ -75,7 +75,7 @@ export default function HomePage() {
 
     <section className="page-shell listing-section home-listing-section">
       <div className="section-top"><div><span className="section-kicker"><Clock3 size={14}/> THE CLOCK IS TICKING</span><h2>Ending soon</h2><p>Auctions worth checking before time runs out.</p></div><Link href="/auctions?sort=ending" className="text-link">See all auctions <ArrowRight size={16}/></Link></div>
-      <div className="listing-grid auction-card-grid">{ending.map((item)=><AuctionCard key={item.id} listing={item}/>)}</div>
+      <div className="listing-grid auction-card-grid grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-3">{ending.map((item)=><AuctionCard key={item.id} listing={item}/>)}</div>
     </section>
 
     <section className="fresh-section">
