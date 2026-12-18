@@ -31,9 +31,9 @@ Without Supabase credentials, public pages use clearly identified local demonstr
 5. Set function secrets:
    - `supabase secrets set AUCTION_CRON_SECRET=<long-random-secret>`
    - Supabase supplies `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to deployed Edge Functions.
-7. Invoke `process-auctions` from Supabase Cron or an external scheduler at least once per minute with the header `x-auction-cron-secret: <secret>`.
-8. Copy `.env.example` to `.env.local` (it contains the actual project URL and publishable key) and add the same two variables to your Vercel project.
-9. To access listing moderation, set the administrator user's Supabase Auth **app_metadata** role to `admin`. Do not use user-editable `user_metadata` for admin authorization.
+6. Invoke `process-auctions` from Supabase Cron or an external scheduler at least once per minute with the header `x-auction-cron-secret: <secret>`.
+7. Copy `.env.example` to `.env.local` (it contains the actual project URL and publishable key) and add the same two variables to your Vercel project.
+8. To access listing moderation, set the administrator user's Supabase Auth **app_metadata** role to `admin`. Do not use user-editable `user_metadata` for admin authorization.
 
 The worker activates scheduled auctions, settles expired auctions, and releases expired fixed-price inventory reservations.
 
@@ -54,4 +54,4 @@ The worker activates scheduled auctions, settles expired auctions, and releases 
 - The database schema and initial category/storage setup have been applied to the `bidding` Supabase project. Payment provider integration is still outstanding.
 
 ## Verification
-GitHub Actions runs TypeScript checks, ESLint and a production Next.js build on each push. Database migration execution and responsive visual QA still need to be run against a configured Supabase environment and browser.
+GitHub Actions runs TypeScript checks, ESLint and a production Next.js build on each push. The live database migrations have been applied and verified. Responsive visual QA still needs to be run in a browser; the Supabase linter also reports remaining performance warnings that should be reviewed before production.
