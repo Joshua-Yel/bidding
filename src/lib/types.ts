@@ -17,6 +17,8 @@ export type Listing = {
   startingPrice?: number;
   buyNowPrice?: number;
   bidCount: number;
+  minIncrement?: number;
+  isDemo?: boolean;
   endsAt?: string;
   status: "ACTIVE" | "FIXED_PRICE" | "SCHEDULED";
   offerEnabled?: boolean;
