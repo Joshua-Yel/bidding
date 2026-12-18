@@ -15,8 +15,6 @@ export function PurchasePanel({listingId,price,offerEnabled,isDemo,isAuthenticat
   setBusy(true);setMessage("");
   try{
    const supabase=createClient();
-   const {data:{user}}=await supabase.auth.getUser();
-   if(!user){router.push("/login");return;}
    const {error}=action==="buy"
     ?await supabase.rpc("purchase_fixed_price_listing",{p_listing_id:listingId,p_quantity:1,p_idempotency_key:crypto.randomUUID()})
     :await supabase.rpc("submit_offer",{p_listing_id:listingId,p_amount_minor:Math.round(Number(offer)*100),p_idempotency_key:crypto.randomUUID()});
