@@ -1097,7 +1097,7 @@ grant execute on function public.release_expired_inventory_reservations() to ser
 
 create or replace function public.expire_marketplace_offers()
 returns integer language plpgsql security definer set search_path=public
-as $
+as $$
 declare v_count integer;
 begin
  if auth.role()<>'service_role' then raise exception 'Service role required'; end if;
@@ -1105,7 +1105,7 @@ begin
  get diagnostics v_count=row_count;
  return v_count;
 end;
-$;
+$$;
 revoke all on function public.expire_marketplace_offers() from public;
 grant execute on function public.expire_marketplace_offers() to service_role;
 
