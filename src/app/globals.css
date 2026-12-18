@@ -25,3 +25,298 @@
 .filter-apply,.sort-apply{height:35px;padding:0 11px;background:var(--ink);color:#fff;border:0;font-size:11px;cursor:pointer}.filter-apply{margin-top:11px;width:100%}.browse-toolbar{gap:10px}.browse-toolbar span{margin-right:auto}.browse-toolbar select{min-width:145px}
 .seller-nav-links{display:flex;align-items:center;gap:18px}
 @media(max-width:700px){.browse-toolbar{display:grid;grid-template-columns:1fr auto}.browse-toolbar span{grid-column:1/-1}.browse-toolbar select{min-width:0;width:100%}.browse-toolbar .sort-apply{height:37px}.seller-nav-links{align-items:stretch;flex-direction:column;gap:12px;width:100%}.seller-nav-links .button{width:100%}}
+
+
+/* BID. marketplace system — cool neutrals, compact utility, high-contrast actions */
+:root{
+  --bg-canvas:#F4F5F7;
+  --bg-surface:#FFFFFF;
+  --bg-subtle:#ECEEF2;
+  --border-default:#E2E5EB;
+  --text-primary:#111318;
+  --text-secondary:#4B5563;
+  --text-muted:#6B7280;
+  --brand-primary:#D9381E;
+  --brand-primary-hover:#B92C16;
+  --action-dark:#181A20;
+  --status-success:#0F766E;
+  --status-success-soft:#E8F5F2;
+  --status-warning:#D97706;
+  --status-warning-soft:#FFF5E6;
+  --ink:var(--text-primary);
+  --muted:var(--text-muted);
+  --line:var(--border-default);
+  --paper:var(--bg-canvas);
+  --surface:var(--bg-surface);
+  --accent:var(--brand-primary);
+  --accent-dark:var(--brand-primary-hover);
+  --soft:var(--bg-subtle);
+  --green:var(--status-success);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;background:var(--bg-canvas)}
+body{background:var(--bg-canvas);color:var(--text-primary);font-family:Inter,"Inter Tight",ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:14px;line-height:1.45}
+button,input,select,textarea{font-family:inherit}
+.tabular-nums,.price-panel strong,.card-price-row strong,.featured-bottom strong,.detail-meta,.card-bids,.card-countdown,.price-caption{font-variant-numeric:tabular-nums lining-nums}
+.page-shell{width:min(1280px,calc(100% - 48px))}
+.site-header{position:sticky;top:0;background:var(--bg-surface);border-bottom:1px solid var(--border-default);box-shadow:0 2px 8px #11131808}
+.header-main{height:68px;gap:28px}
+.wordmark{font-size:25px;letter-spacing:-1.7px;font-weight:850;color:var(--text-primary)}
+.wordmark-mark{width:32px;height:32px;border:0;border-radius:9px;background:var(--action-dark);color:#fff}
+.wordmark-period{color:var(--brand-primary)}
+.header-search{height:40px;background:var(--bg-subtle);border:1px solid var(--border-default);border-radius:7px;color:var(--text-muted);padding-left:12px}
+.header-search:focus-within{border-color:#9AA2AE;background:#fff}
+.header-search input{font-size:13px;color:var(--text-primary)}
+.header-search button{background:var(--action-dark);border-radius:0 6px 6px 0;font-size:12px;font-weight:700}
+.header-actions{gap:18px}
+.header-actions a{font-size:12px;font-weight:600;color:var(--text-secondary);gap:6px}
+.header-actions a:hover,.category-nav a:hover{color:var(--brand-primary)}
+.header-actions .sell-header-link{background:var(--brand-primary);color:#fff;padding:10px 13px;border-radius:6px;font-weight:750}
+.header-actions .sell-header-link:hover{background:var(--brand-primary-hover);color:#fff}
+.category-bar{border-top:0}
+.category-nav{height:40px;gap:28px;font-size:12px;font-weight:600;color:var(--text-secondary)}
+.mobile-menu{color:var(--text-primary)}
+.mobile-drawer{box-shadow:0 12px 24px #11131818;border-color:var(--border-default)}
+.button{height:44px;border-radius:6px;font-size:13px;font-weight:700;letter-spacing:0}
+.button-dark{background:var(--action-dark);color:#fff}
+.button-dark:hover{background:#30343D}
+.button-light{background:#fff;color:var(--text-primary);border:1px solid var(--border-default)}
+.text-link{font-size:12px;color:var(--text-primary);font-weight:700}
+.text-link:hover{color:var(--brand-primary)}
+.eyebrow{font-size:10px;letter-spacing:.9px;font-weight:800;color:var(--text-secondary)}
+/* Homepage: compact, shoppable, and product-led rather than an editorial landing page */
+.market-home{background:var(--bg-canvas)}
+.market-hero{display:grid;grid-template-columns:minmax(0,1.02fr) minmax(390px,.98fr);gap:28px;padding-top:26px;padding-bottom:25px;align-items:stretch}
+.market-hero-copy{background:var(--action-dark);color:#fff;border-radius:10px;padding:32px 34px 24px;display:flex;flex-direction:column;justify-content:center;min-height:320px;position:relative;overflow:hidden}
+.market-hero-copy:after{content:"";position:absolute;width:220px;height:220px;border:1px solid #ffffff12;border-radius:50%;right:-95px;top:-100px;box-shadow:0 0 0 28px #ffffff08,0 0 0 58px #ffffff05;pointer-events:none}
+.hero-kicker{display:flex;align-items:center;gap:8px;color:#D4D7DE;font-size:10px;font-weight:800;letter-spacing:1px}
+.live-dot{display:inline-block;width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:var(--brand-primary)}
+.market-hero h1{font-size:clamp(34px,4vw,48px);line-height:1.02;letter-spacing:-1.8px;font-weight:850;margin:22px 0 12px}
+.market-hero h1 span{color:#FF735B}
+.market-hero-copy>p{max-width:430px;color:#C4C8D0;font-size:13px;line-height:1.65;margin:0}
+.market-hero-actions{display:flex;align-items:center;gap:20px;margin-top:22px}
+.market-hero-actions .button{height:42px;padding-inline:16px}
+.sell-link{display:inline-flex;align-items:center;gap:7px;color:#fff;font-size:12px;font-weight:700}
+.sell-link:hover{color:#FF735B}
+.market-trust-row{display:flex;gap:17px;flex-wrap:wrap;margin-top:26px;padding-top:16px;border-top:1px solid #ffffff20;color:#C4C8D0;font-size:10px;font-weight:600}
+.market-trust-row span{display:flex;align-items:center;gap:6px}
+.market-trust-row svg{color:#fff}
+.featured-auction{background:#fff;border:1px solid var(--border-default);border-radius:10px;overflow:hidden;display:grid;grid-template-rows:minmax(0,1fr) auto;min-width:0}
+.featured-image{display:block;position:relative;min-height:210px;background:var(--bg-subtle);overflow:hidden}
+.featured-image img{object-fit:cover;transition:transform .3s}
+.featured-image:hover img{transform:scale(1.025)}
+.featured-tag{position:absolute;left:14px;top:14px;display:flex;align-items:center;gap:7px;background:#fff;color:var(--text-primary);border-radius:4px;padding:7px 9px;font-size:9px;font-weight:800;letter-spacing:.5px}
+.featured-info{padding:13px 16px 14px}
+.featured-meta{display:flex;gap:10px;color:var(--text-muted);font-size:10px;font-weight:600}
+.featured-meta span+span:before{content:"•";margin-right:10px;color:#B0B6C0}
+.featured-title{display:block;margin-top:5px;font-size:14px;line-height:1.35;font-weight:750;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+.featured-bottom{display:flex;align-items:end;justify-content:space-between;margin-top:10px}
+.featured-bottom>div{display:flex;flex-direction:column;gap:1px}
+.featured-bottom small{font-size:9px;color:var(--text-muted);font-weight:750;letter-spacing:.5px}
+.featured-bottom strong{font-size:21px;font-weight:850;letter-spacing:-.5px}
+.featured-bottom>a{width:34px;height:34px;display:grid;place-items:center;background:var(--bg-subtle);border-radius:6px}
+.featured-bottom>a:hover{background:var(--action-dark);color:#fff}
+.category-rail{background:#fff;border-top:1px solid var(--border-default);border-bottom:1px solid var(--border-default)}
+.category-rail-inner{display:flex;align-items:center;gap:22px;min-height:76px}
+.category-rail-label{display:flex;flex-direction:column;flex:0 0 auto;line-height:1.15}
+.category-rail-label span{font-size:9px;font-weight:800;color:var(--text-muted);letter-spacing:.7px}
+.category-rail-label strong{font-size:14px;font-weight:800}
+.category-pills{display:flex;align-items:center;gap:8px;overflow-x:auto;min-width:0;scrollbar-width:none;flex:1;padding:4px 0}
+.category-pills::-webkit-scrollbar{display:none}
+.category-pills a{display:flex;align-items:center;gap:8px;white-space:nowrap;background:var(--bg-canvas);border:1px solid var(--border-default);border-radius:5px;padding:9px 11px;font-size:11px;font-weight:650;color:var(--text-secondary)}
+.category-pills a:hover{border-color:#AEB5C0;color:var(--text-primary);background:#fff}
+.category-pills a span{font-size:9px;color:var(--text-muted);font-variant-numeric:tabular-nums}
+.category-all{display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:11px;font-weight:750}
+.listing-section{padding-top:34px;padding-bottom:38px}
+.section-top{align-items:end;margin-bottom:17px}
+.section-top h2{font-family:inherit;font-size:23px;font-weight:850;letter-spacing:-.7px;margin:5px 0 0;color:var(--text-primary)}
+.section-top p{font-size:12px;color:var(--text-muted);margin:4px 0 0}
+.section-kicker{display:flex;align-items:center;gap:6px;font-size:9px;font-weight:800;letter-spacing:.7px;color:var(--text-muted)}
+.section-kicker svg{color:var(--brand-primary)}
+.listing-grid{gap:13px}
+.listing-card{border:1px solid var(--border-default);border-radius:8px;overflow:hidden;box-shadow:0 1px 2px #11131805;transition:box-shadow .18s,border-color .18s,transform .18s}
+.listing-card:hover{border-color:#C8CDD6;box-shadow:0 5px 18px #1113180D;transform:translateY(-2px)}
+.card-image{height:auto;aspect-ratio:1.22;background:var(--bg-subtle)}
+.card-image img{object-fit:cover}
+.type-label{left:9px;top:9px;display:inline-flex;align-items:center;gap:6px;background:#181A20;color:#fff;border-radius:4px;padding:6px 8px;font-size:9px;font-weight:800;letter-spacing:.15px}
+.type-label.fixed{background:#fff;color:var(--text-primary);border:1px solid var(--border-default)}
+.type-label .live-dot{width:6px;height:6px;flex-basis:6px}
+.sample-label{right:9px;top:9px;border-radius:4px;font-size:8px;font-weight:750;background:#fff;color:var(--text-muted)}
+.card-content{padding:12px 12px 11px}
+.card-category{font-size:9px;color:var(--text-muted);font-weight:650;margin-bottom:5px}
+.card-title{font-size:12px;line-height:1.4;font-weight:700;min-height:34px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--text-primary)}
+.card-title:hover{color:var(--brand-primary)}
+.seller-line{font-size:10px;color:var(--text-muted);margin-top:8px;gap:4px}
+.seller-line svg:first-child{color:var(--status-success)}
+.card-price-row{margin-top:12px;align-items:end}
+.price-caption{font-size:9px;color:var(--text-muted);font-weight:650}
+.card-price-row strong{font-size:18px;font-weight:850;letter-spacing:-.45px;color:var(--text-primary)}
+.card-bids{font-size:9px;color:var(--text-muted);font-weight:650}
+.offer-note{font-size:9px;color:var(--status-success);font-weight:700}
+.card-countdown{margin-top:9px;padding-top:8px;border-top:1px solid var(--border-default);color:var(--text-secondary);font-size:10px;font-weight:700}
+.card-countdown svg{color:var(--status-warning)}
+.save-button{right:9px;top:auto;bottom:9px;width:30px;height:30px;border:1px solid #E2E5EB;background:#fff;box-shadow:0 1px 5px #11131812}
+.save-button:hover,.save-button.is-saved{color:var(--brand-primary)}
+.fresh-section{background:#fff;border-top:1px solid var(--border-default);border-bottom:1px solid var(--border-default)}
+.fresh-section .listing-section{padding-top:32px;padding-bottom:36px}
+.sell-promo{background:#E9EBEF;padding:30px 0}
+.sell-promo-inner{display:flex;align-items:center;justify-content:space-between;gap:24px}
+.sell-promo-inner>div>span{font-size:9px;font-weight:850;letter-spacing:1px;color:var(--brand-primary)}
+.sell-promo h2{font-family:inherit;font-size:24px;line-height:1.15;letter-spacing:-.6px;font-weight:850;margin:7px 0}
+.sell-promo p{color:var(--text-secondary);font-size:12px;margin:0}
+.button-sell{background:var(--brand-primary);color:#fff;border-radius:6px;padding:0 17px}
+.button-sell:hover{background:var(--brand-primary-hover)}
+.site-footer{background:#181A20;color:#fff;padding:30px 0}
+.footer-inner p{color:#B4BAC4}
+.footer-links{color:#D4D7DE}
+.footer-links a:hover{color:#fff}
+.footer-inner>span{color:#AEB4BE}
+.footer-wordmark{color:#fff}
+/* Browse, detail, forms and account surfaces share the same marketplace tokens */
+.page-heading{padding:29px 0 21px}
+.page-heading h1{font-family:inherit;font-size:25px;font-weight:850;letter-spacing:-.7px;margin:6px 0}
+.page-heading p{font-size:12px;color:var(--text-muted)}
+.browse-layout{grid-template-columns:220px minmax(0,1fr);gap:18px;padding-bottom:55px}
+.filters,.auth-card,.listing-form section,.sell-options article,.how-step,.account-grid a,.seller-list>div,.conversation-panel{border:1px solid var(--border-default);border-radius:8px;box-shadow:0 1px 2px #11131805}
+.filters{padding:15px}
+.filters h3,.filter-group label{font-size:11px;font-weight:800}
+.filter-group{border-color:var(--border-default)}
+.filter-group select,.filter-group input,.browse-toolbar select,.listing-form input:not([type=file]):not([type=checkbox]),.listing-form select,.listing-form textarea,.auth-card input,.bid-form input{border:1px solid var(--border-default);border-radius:5px;background:#fff;color:var(--text-primary)}
+.filter-links a,.filter-option{font-size:11px}
+.filter-links a:hover,.filter-option:hover{color:var(--brand-primary)}
+.filter-apply,.sort-apply{background:var(--action-dark);border-radius:5px;font-weight:750}
+.browse-toolbar{font-size:11px;color:var(--text-muted)}
+.browse-grid{gap:13px}
+.empty-state{background:#fff;border:1px dashed #C9CED7;border-radius:8px;padding:35px 20px;font-size:12px}
+.detail-layout{grid-template-columns:minmax(0,1.1fr) minmax(360px,.9fr);gap:28px;padding:24px 0 55px}
+.detail-image{border-radius:8px;overflow:hidden;background:var(--bg-subtle)}
+.detail-info h1{font-family:inherit;font-size:25px;line-height:1.2;font-weight:850;letter-spacing:-.6px;margin:8px 0 12px}
+.detail-meta{font-size:11px;color:var(--text-muted);gap:12px}
+.price-panel{border:1px solid var(--border-default);border-radius:8px;padding:17px;margin:16px 0;background:#fff}
+.price-panel>small{font-size:10px;font-weight:750;color:var(--text-muted)}
+.price-panel>strong{font-size:30px;font-weight:850;letter-spacing:-.7px;color:var(--text-primary)}
+.bid-form{gap:8px}
+.bid-form input{height:44px;border-radius:5px;padding:0 11px;font-variant-numeric:tabular-nums}
+.bid-form button{background:var(--action-dark);border-radius:5px;font-size:12px;font-weight:750}
+.bid-form button:hover{background:#30343D}
+.buy-now-button{height:42px;border-radius:5px;border-color:var(--border-default);font-size:12px}
+.notice{background:#FFF5E6;border-left-color:var(--status-warning);border-radius:4px;color:#7A4B0B}
+.detail-section{border-color:var(--border-default)}
+.detail-section h3,.questions-section h2{font-family:inherit;font-size:14px;font-weight:800}
+.detail-section p,.detail-description{font-size:12px}
+.auth-wrap{min-height:65vh}
+.auth-card{border-radius:9px;padding:27px}
+.auth-card h1{font-family:inherit;font-size:25px;font-weight:850}
+.auth-card input{border-radius:5px}
+.form-message{color:var(--brand-primary);font-size:11px}
+.listing-form{max-width:850px}
+.listing-form section{padding:20px}
+.listing-form h2,.how-step h2,.sell-options h2,.policy-copy h2,.account-grid strong,.seller-list strong{font-family:inherit;font-weight:800}
+.listing-form h2{font-size:17px}
+.listing-form input:not([type=file]):not([type=checkbox]),.listing-form select,.listing-form textarea{border-radius:5px}
+.account-grid a:hover{border-color:var(--brand-primary)}
+.questions-section{border-color:var(--border-default)}
+.question-card{border:1px solid var(--border-default);border-radius:7px}
+.answer-card{background:var(--status-success-soft);border-radius:5px}
+.answer-card strong{color:var(--status-success)}
+.message-bubble{border-radius:10px;background:var(--bg-subtle)}
+.message-bubble.own{background:#E4E8EF}
+.button-outline{border-radius:5px}
+@media(max-width:1024px){
+ .market-hero{grid-template-columns:1fr 1fr;gap:16px}
+ .market-hero-copy{padding:25px 23px}
+ .market-trust-row{gap:10px}
+ .category-rail-inner{gap:14px}
+ .category-pills a{padding:8px 9px}
+ .listing-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:700px){
+ .page-shell{width:calc(100% - 28px)}
+ .site-header{position:sticky}
+ .header-main{height:60px;gap:10px}
+ .wordmark{font-size:22px;gap:7px}
+ .wordmark-mark{width:29px;height:29px}
+ .header-search{height:36px;flex:1;min-width:0}
+ .header-search input{font-size:11px}
+ .header-search button{display:none}
+ .category-bar{display:block;border-top:1px solid var(--border-default)}
+ .category-nav{height:36px;gap:20px;overflow-x:auto;white-space:nowrap;scrollbar-width:none;font-size:10px}
+ .category-nav::-webkit-scrollbar{display:none}
+ .header-actions{display:none}
+ .mobile-menu{display:grid}
+ .mobile-drawer{top:60px;z-index:30}
+ .market-hero{grid-template-columns:1fr;gap:12px;padding-top:14px;padding-bottom:14px}
+ .market-hero-copy{min-height:0;padding:24px 20px 18px;border-radius:8px}
+ .market-hero h1{font-size:36px;letter-spacing:-1.3px;margin:16px 0 9px}
+ .market-hero-copy>p{font-size:12px}
+ .market-hero-actions{margin-top:17px;gap:15px}
+ .market-trust-row{margin-top:18px;padding-top:12px;gap:10px 13px;font-size:9px}
+ .featured-auction{grid-template-columns:42% 1fr;grid-template-rows:1fr;min-height:150px;border-radius:8px}
+ .featured-image{min-height:150px}
+ .featured-tag{left:7px;top:7px;padding:5px 6px;font-size:7px}
+ .featured-tag .live-dot{width:5px;height:5px;flex-basis:5px}
+ .featured-info{padding:12px 11px;display:flex;flex-direction:column;justify-content:center;min-width:0}
+ .featured-meta{font-size:8px;flex-wrap:wrap;gap:3px}
+ .featured-meta span+span:before{margin-right:4px}
+ .featured-title{font-size:11px;line-height:1.3;margin-top:5px;-webkit-line-clamp:2}
+ .featured-bottom{margin-top:8px}
+ .featured-bottom small{font-size:8px}
+ .featured-bottom strong{font-size:17px}
+ .featured-bottom>a{width:28px;height:28px}
+ .category-rail-inner{min-height:0;align-items:center;padding-top:12px;padding-bottom:12px;gap:10px}
+ .category-rail-label{display:none}
+ .category-pills{gap:6px}
+ .category-pills a{padding:8px 9px;font-size:10px}
+ .category-pills a span{display:none}
+ .category-all{font-size:0;gap:0}
+ .category-all svg{width:17px;height:17px}
+ .listing-section{padding-top:25px;padding-bottom:28px}
+ .section-top{margin-bottom:13px}
+ .section-top h2{font-size:20px}
+ .section-top p{font-size:10px}
+ .section-top>.text-link{white-space:nowrap;font-size:10px}
+ .listing-grid,.browse-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .card-image{aspect-ratio:1.08;height:auto}
+ .card-content{padding:9px}
+ .card-category{font-size:8px}
+ .card-title{font-size:10px;line-height:1.35;min-height:28px}
+ .seller-line{font-size:8px;margin-top:6px;gap:3px}
+ .seller-line svg{width:10px;height:10px}
+ .card-price-row{margin-top:9px}
+ .price-caption{font-size:8px}
+ .card-price-row strong{font-size:15px}
+ .card-bids{font-size:8px;gap:3px}
+ .card-bids svg{width:10px;height:10px}
+ .card-countdown{font-size:8px;margin-top:7px;padding-top:6px}
+ .card-countdown svg{width:11px;height:11px}
+ .save-button{width:26px;height:26px;right:7px;bottom:7px}
+ .sample-label{font-size:7px;right:7px;top:7px}
+ .fresh-section .listing-section{padding-top:25px;padding-bottom:28px}
+ .sell-promo{padding:23px 0}
+ .sell-promo-inner{align-items:flex-start;flex-direction:column;gap:14px}
+ .sell-promo h2{font-size:22px}
+ .sell-promo .button{width:100%}
+ .page-heading{padding:23px 0 17px}
+ .page-heading h1{font-size:22px}
+ .browse-layout{grid-template-columns:1fr;gap:12px}
+ .filters{padding:12px}
+ .detail-layout{grid-template-columns:1fr;gap:17px;padding-top:14px}
+ .detail-info h1{font-size:22px}
+ .detail-image{aspect-ratio:1.1}
+ .price-panel{padding:14px}
+ .price-panel>strong{font-size:26px}
+ .auth-card{padding:21px}
+ .listing-form section{padding:15px}
+ .footer-inner{gap:17px}
+}
+@media(max-width:380px){
+ .page-shell{width:calc(100% - 24px)}
+ .header-main{gap:7px}
+ .wordmark{font-size:20px}
+ .wordmark-mark{width:27px;height:27px}
+ .header-search input{font-size:10px}
+ .market-hero h1{font-size:33px}
+ .market-trust-row{gap:8px}
+ .featured-auction{grid-template-columns:40% 1fr}
+ .card-price-row strong{font-size:14px}
+}
