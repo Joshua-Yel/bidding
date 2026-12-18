@@ -20,7 +20,6 @@ export default function NewListingPage(){
  const [price,setPrice]=useState(""),[increment,setIncrement]=useState("100"),[reserve,setReserve]=useState(""),[duration,setDuration]=useState("24"),[offer,setOffer]=useState(false);
  const [photos,setPhotos]=useState<Photo[]>([]),[cover,setCover]=useState(0),[message,setMessage]=useState(""),[busy,setBusy]=useState(false);
  useEffect(()=>{const supabase=createClient();supabase.from("categories").select("id,name").eq("is_active",true).order("sort_order").then(({data})=>{setCategories((data??[]) as Category[]);if(data?.[0])setCategoryId(data[0].id);});const requested=new URLSearchParams(window.location.search).get("type");if(requested==="FIXED_PRICE")setType("FIXED_PRICE");},[]);
- useEffect(()=>()=>photos.forEach(p=>URL.revokeObjectURL(p.url)),[photos]);
  function addFiles(list:FileList|File[]){const files=Array.from(list);const valid=files.filter(f=>/^image\/(jpeg|png|webp)$/.test(f.type)&&f.size<=8*1024*1024);if(valid.length!==files.length)setMessage("Use JPG, PNG or WebP photos up to 8 MB each.");const remaining=8-photos.length;if(valid.length>remaining)setMessage("A listing can contain up to 8 photos.");const added=valid.slice(0,remaining).map(file=>({file,url:URL.createObjectURL(file)}));setPhotos(old=>[...old,...added]);if(!photos.length&&added.length)setCover(0);}
  function removePhoto(i:number){URL.revokeObjectURL(photos[i].url);setPhotos(old=>old.filter((_,n)=>n!==i));setCover(old=>old===i?0:old>i?old-1:old);}
  async function save(draft:boolean){
