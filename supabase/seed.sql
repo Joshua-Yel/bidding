@@ -13,6 +13,40 @@ insert into public.categories(name,slug,sort_order) values
 ('Other Permitted Items','other-permitted-items',12)
 on conflict(slug) do nothing;
 
+
+with roots as (select id,slug from public.categories)
+insert into public.categories(parent_id,name,slug,sort_order)
+select roots.id, child.name, child.slug, child.sort_order
+from (values
+ ('electronics','Phones & Tablets','phones-tablets',1),
+ ('electronics','Computers & Laptops','computers-laptops',2),
+ ('electronics','Audio & Headphones','audio-headphones',3),
+ ('electronics','Cameras & Photography','cameras-photography',4),
+ ('electronics','Gaming','gaming',5),
+ ('fashion','Clothing','clothing',1),
+ ('fashion','Shoes & Footwear','shoes-footwear',2),
+ ('fashion','Bags & Accessories','bags-accessories',3),
+ ('fashion','Watches & Jewelry','watches-jewelry',4),
+ ('home-living','Furniture','furniture',1),
+ ('home-living','Appliances','appliances',2),
+ ('home-living','Kitchen & Dining','kitchen-dining',3),
+ ('home-living','Home Decor','home-decor',4),
+ ('collectibles-hobbies','Trading Cards','trading-cards',1),
+ ('collectibles-hobbies','Toys & Figures','toys-figures',2),
+ ('collectibles-hobbies','Coins & Stamps','coins-stamps',3),
+ ('collectibles-hobbies','Art & Memorabilia','art-memorabilia',4),
+ ('sports-outdoors','Fitness Equipment','fitness-equipment',1),
+ ('sports-outdoors','Camping & Outdoors','camping-outdoors',2),
+ ('automotive-mobility','Cars & Motorcycles','cars-motorcycles',1),
+ ('automotive-mobility','Parts & Accessories','vehicle-parts-accessories',2),
+ ('books-media-learning','Books','books',1),
+ ('books-media-learning','Musical Instruments','musical-instruments',2),
+ ('business-industrial','Tools & Equipment','tools-equipment',1),
+ ('business-industrial','Office Equipment','office-equipment',2)
+) as child(parent_slug,name,slug,sort_order)
+join roots on roots.slug=child.parent_slug
+on conflict(slug) do nothing;
+
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
 values('listing-images','listing-images',true,8388608,array['image/jpeg','image/png','image/webp'])
 on conflict(id) do nothing;
