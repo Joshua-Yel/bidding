@@ -32,7 +32,7 @@ export default async function HomePage() {
       {featured && <article className="featured-auction">
         <Link href={featured.type === "FIXED_PRICE" ? `/listing/${featured.slug}` : `/auctions/${featured.slug}`} className="featured-image">
           <Image src={featured.image} alt={featured.title} fill priority sizes="(max-width: 700px) 100vw, 48vw"/>
-          <span className="featured-tag"><span className="live-dot"/> {featured.type === "FIXED_PRICE" ? "JUST LISTED" : "FEATURED AUCTION"}</span>
+          <span className="featured-tag">{featured.type === "FIXED_PRICE" ? "JUST LISTED" : <><span className="live-dot"/> FEATURED AUCTION</>}</span>
         </Link>
         <div className="featured-info">
           <div className="featured-meta"><span>{featured.category}</span><span>{featured.location}</span></div>
