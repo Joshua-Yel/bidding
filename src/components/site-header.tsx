@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search, Menu, X, Gavel, UserRound, Heart, Store, MessageCircle, ChevronDown, LogOut, Package, ShieldCheck } from "lucide-react";
+import { Search, Menu, X, Gavel, UserRound, Heart, Store, MessageCircle, ChevronDown, LogOut, Package } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
 type HeaderUser = { id: string; email?: string; name?: string };
@@ -37,8 +37,7 @@ export function SiteHeader() {
     setUser(null);
     setAccountOpen(false);
     setOpen(false);
-    router.refresh();
-    router.push("/");
+    router.replace("/");
   }
 
   const displayName = user?.name?.trim() || user?.email || "Your account";
