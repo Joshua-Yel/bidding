@@ -6,7 +6,7 @@ import { peso } from "@/lib/types";
 
 export function PurchasePanel({listingId,price,offerEnabled,isDemo,isAuthenticated}:{listingId:string;price:number;offerEnabled?:boolean;isDemo?:boolean;isAuthenticated:boolean}){
  const router=useRouter();
- const [offer,setOffer]=useState(String(Math.max(1,Math.floor(price*.85)));
+ const [offer,setOffer]=useState(String(Math.max(1,Math.floor(price*.85))));
  const [message,setMessage]=useState("");
  const [busy,setBusy]=useState(false);
  async function run(action:"buy"|"offer"){
