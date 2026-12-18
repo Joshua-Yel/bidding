@@ -2,7 +2,7 @@
 create policy "Owners can read their listing images" on public.listing_images for select to authenticated
 using (exists(select 1 from public.listings l where l.id=listing_id and l.seller_id=auth.uid()));
 
-create or replace function public.attach_listing_image(p_listing_id uuid,p_storage_path text,p_alt_text text default null,p_sort_order int)
+create or replace function public.attach_listing_image(p_listing_id uuid,p_storage_path text,p_alt_text text,p_sort_order int)
 returns uuid language plpgsql security definer set search_path=public
 as $$
 declare v_user uuid:=auth.uid(); v_image uuid;
