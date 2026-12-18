@@ -28,7 +28,9 @@ export async function middleware(request: NextRequest) {
     const destination = request.nextUrl.clone();
     destination.pathname = "/account";
     destination.search = "";
-    return NextResponse.redirect(destination);
+    const redirect = NextResponse.redirect(destination);
+    response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
+    return redirect;
   }
 
   if (!user && protectedPage) {
@@ -36,7 +38,9 @@ export async function middleware(request: NextRequest) {
     destination.pathname = "/login";
     destination.search = "";
     destination.searchParams.set("next", pathname + request.nextUrl.search);
-    return NextResponse.redirect(destination);
+    const redirect = NextResponse.redirect(destination);
+    response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
+    return redirect;
   }
 
   return response;
