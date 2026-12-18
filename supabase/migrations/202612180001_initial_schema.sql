@@ -789,6 +789,10 @@ begin
     update public.offers set status='COUNTERED',amount_minor=p_counter_amount_minor,expires_at=clock_timestamp()+make_interval(hours => v_settings.offer_expiry_hours) where id=p_offer_id;
     insert into public.offer_events(offer_id,actor_id,action,amount_minor) values(p_offer_id,v_user,'COUNTERED',p_counter_amount_minor);
     return jsonb_build_object('success',true,'status','COUNTERED');
+  elsif p_action='WITHDRAW_COUNTER' and v_user=v_offer.buyer_id and v_offer.status='COUNTERED' then
+    update public.offers set status='WITHDRAWN' where id=p_offer_id;
+    insert into public.offer_events(offer_id,actor_id,action,amount_minor) values(p_offer_id,v_user,'WITHDRAWN',v_offer.amount_minor);
+    return jsonb_build_object('success',true,'status','WITHDRAWN');
   elsif (p_action='ACCEPT' and v_user=v_offer.seller_id and v_offer.status='PENDING') or (p_action='ACCEPT_COUNTER' and v_user=v_offer.buyer_id and v_offer.status='COUNTERED') then
     if v_listing.status<>'ACTIVE' or v_listing.quantity<1 then raise exception 'Item is no longer available'; end if;
     insert into public.orders(listing_id,buyer_id,seller_id,item_subtotal_minor,payment_due_at)
@@ -1089,6 +1093,21 @@ end;
 $$;
 revoke all on function public.release_expired_inventory_reservations() from public;
 grant execute on function public.release_expired_inventory_reservations() to service_role;
+
+
+create or replace function public.expire_marketplace_offers()
+returns integer language plpgsql security definer set search_path=public
+as $
+declare v_count integer;
+begin
+ if auth.role()<>'service_role' then raise exception 'Service role required'; end if;
+ update public.offers set status='EXPIRED' where status in ('PENDING','COUNTERED') and expires_at<=clock_timestamp();
+ get diagnostics v_count=row_count;
+ return v_count;
+end;
+$;
+revoke all on function public.expire_marketplace_offers() from public;
+grant execute on function public.expire_marketplace_offers() to service_role;
 
 create or replace function public.get_public_auction(p_auction_id uuid)
 returns jsonb language sql stable security definer set search_path=public
