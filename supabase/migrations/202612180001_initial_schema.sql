@@ -1084,7 +1084,7 @@ begin
  end loop;
  return v_count;
 end;
-$;
+$$;
 revoke all on function public.release_expired_inventory_reservations() from public;
 grant execute on function public.release_expired_inventory_reservations() to service_role;
 
