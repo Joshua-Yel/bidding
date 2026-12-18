@@ -19,12 +19,12 @@ export function SiteHeader() {
     let subscription: { unsubscribe: () => void } | undefined;
     try {
       const supabase = createClient();
-      supabase.auth.getUser().then(({ data }) => {
-        if (alive) setUser(data.user ? { id: data.user.id, email: data.user.email, name: data.user.user_metadata?.full_name ?? data.user.user_metadata?.name } : null);
+      supabase.auth.getSession().then(({ data }) => {
+        const currentUser = data.session?.user;
+        if (alive) setUser(currentUser ? { id: currentUser.id, email: currentUser.email, name: currentUser.user_metadata?.full_name ?? currentUser.user_metadata?.name } : null);
       }).catch(() => { if (alive) setUser(null); });
       const result = supabase.auth.onAuthStateChange((_event, session) => {
         if (alive) setUser(session?.user ? { id: session.user.id, email: session.user.email, name: session.user.user_metadata?.full_name ?? session.user.user_metadata?.name } : null);
-
       });
       subscription = result.data.subscription;
     } catch { setUser(null); }
@@ -40,20 +40,24 @@ export function SiteHeader() {
     router.replace("/");
   }
 
+  function search(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    router.push(`/search?q=${encodeURIComponent(String(form.get("q") ?? ""))}`);
+  }
+
   const displayName = user?.name?.trim() || user?.email || "Your account";
   const initial = (user?.name?.trim()?.[0] || user?.email?.[0] || "U").toUpperCase();
 
   return <header className="site-header">
     <div className="header-main page-shell">
       <Link href="/" className="wordmark" aria-label="Marketplace home"><span className="wordmark-mark"><Gavel size={19} strokeWidth={2}/></span><span>BID<span className="wordmark-period">.</span></span></Link>
-      <form className="header-search" onSubmit={(event) => { event.preventDefault(); const form = new FormData(event.currentTarget); router.push(`/search?q=${encodeURIComponent(String(form.get("q") ?? ""))}`); }}><Search size={18}/><input name="q" placeholder="Search products, brands and categories" aria-label="Search marketplace"/><button type="submit">Search</button></form>
+      <form className="header-search" onSubmit={search}><Search size={18}/><input name="q" placeholder="Search products, brands and categories" aria-label="Search marketplace"/><button type="submit">Search</button></form>
       <nav className="header-actions" aria-label="Main navigation">
         <Link href="/watchlist"><Heart size={17}/> <span>Watchlist</span></Link>
         <Link href="/messages"><MessageCircle size={17}/> <span>Messages</span></Link>
         {user ? <div className="account-menu-wrap">
-          <button className="account-menu-trigger" type="button" onClick={() => setAccountOpen(!accountOpen)} aria-expanded={accountOpen}>
-            <span className="account-avatar">{initial}</span><span className="account-trigger-label">{displayName}</span><ChevronDown size={14}/>
-          </button>
+          <button className="account-menu-trigger" type="button" onClick={() => setAccountOpen(!accountOpen)} aria-expanded={accountOpen}><span className="account-avatar">{initial}</span><span className="account-trigger-label">{displayName}</span><ChevronDown size={14}/></button>
           {accountOpen && <div className="account-dropdown">
             <div className="account-dropdown-user"><strong>{displayName}</strong><small>{user.email}</small></div>
             <Link href="/account" onClick={() => setAccountOpen(false)}><UserRound size={15}/> Account overview</Link>
