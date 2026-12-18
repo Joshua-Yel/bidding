@@ -66,5 +66,8 @@ export async function getListings(): Promise<Listing[]> {
 
 export async function getListingBySlug(slug: string): Promise<Listing | undefined> {
   const listings = await getListings();
-  return listings.find(item => item.slug === slug) ?? mockListings.find(item => item.slug === slug) ? ({ ...(listings.find(item => item.slug === slug) ?? mockListings.find(item => item.slug === slug)!), isDemo: !listings.some(item => item.slug === slug) } as Listing) : undefined;
+  const liveListing = listings.find(item => item.slug === slug);
+  if (liveListing) return liveListing;
+  const sampleListing = mockListings.find(item => item.slug === slug);
+  return sampleListing ? { ...sampleListing, isDemo: true } : undefined;
 }
