@@ -55,7 +55,7 @@ export async function getListings(): Promise<Listing[]> {
   if (!supabase) return demoListings.map(item => ({...item,isDemo:true}));
   const { data, error } = await supabase
     .from("listings")
-    .select("id,slug,title,description,listing_type,status,condition,location_city,seller_id,fixed_price_minor,offer_enabled,categories(name),profiles!listings_seller_id_fkey(display_name,seller_profiles(store_name,verification_level)),listing_images(storage_path,sort_order),auctions(id,status,current_price_minor,starting_price_minor,min_increment_minor,buy_now_price_minor,bid_count,ends_at)")
+    .select("id,slug,title,description,listing_type,status,condition,location_city,seller_id,fixed_price_minor,offer_enabled,categories(name),profiles!listings_seller_id_fkey(display_name,seller_profiles(store_name,verification_level)),listing_images(storage_path,sort_order),auctions(id,status,current_price_minor,starting_price_minor,min_increment_minor,buy_now_price_minor,bid_count,starts_at,ends_at)")
     .in("status",["ACTIVE","SCHEDULED"])
     .order("published_at",{ascending:false})
     .limit(48);
