@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { SiteHeader } from "@/components/site-header";
+import Link from "next/link";
 
 export const metadata: Metadata = {
   title: "Bidwell — Buy. Bid. Win.",
