@@ -3,7 +3,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(13);
+select extensions.plan(25);
 
 -- Isolated users and category for the transaction tests.
 insert into auth.users (
@@ -209,6 +209,20 @@ select extensions.ok(
   not has_function_privilege('authenticated', 'public.set_order_currency()', 'EXECUTE'),
   'Authenticated users cannot execute the order currency trigger function'
 );
+
+-- Seller workspace SECURITY DEFINER RPCs are authenticated-only.
+select extensions.ok(not has_function_privilege('anon', 'public.attach_listing_image(uuid,text,text,integer)', 'EXECUTE'), 'Anonymous users cannot execute attach_listing_image');
+select extensions.ok(has_function_privilege('authenticated', 'public.attach_listing_image(uuid,text,text,integer)', 'EXECUTE'), 'Authenticated users can execute attach_listing_image');
+select extensions.ok(not has_function_privilege('anon', 'public.save_listing_draft(jsonb,jsonb)', 'EXECUTE'), 'Anonymous users cannot execute save_listing_draft');
+select extensions.ok(has_function_privilege('authenticated', 'public.save_listing_draft(jsonb,jsonb)', 'EXECUTE'), 'Authenticated users can execute save_listing_draft');
+select extensions.ok(not has_function_privilege('anon', 'public.seller_withdraw_listing(uuid)', 'EXECUTE'), 'Anonymous users cannot execute seller_withdraw_listing');
+select extensions.ok(has_function_privilege('authenticated', 'public.seller_withdraw_listing(uuid)', 'EXECUTE'), 'Authenticated users can execute seller_withdraw_listing');
+select extensions.ok(not has_function_privilege('anon', 'public.seller_delete_draft(uuid)', 'EXECUTE'), 'Anonymous users cannot execute seller_delete_draft');
+select extensions.ok(has_function_privilege('authenticated', 'public.seller_delete_draft(uuid)', 'EXECUTE'), 'Authenticated users can execute seller_delete_draft');
+select extensions.ok(not has_function_privilege('anon', 'public.seller_duplicate_listing(uuid)', 'EXECUTE'), 'Anonymous users cannot execute seller_duplicate_listing');
+select extensions.ok(has_function_privilege('authenticated', 'public.seller_duplicate_listing(uuid)', 'EXECUTE'), 'Authenticated users can execute seller_duplicate_listing');
+select extensions.ok(not has_function_privilege('anon', 'public.seller_submit_draft(uuid)', 'EXECUTE'), 'Anonymous users cannot execute seller_submit_draft');
+select extensions.ok(has_function_privilege('authenticated', 'public.seller_submit_draft(uuid)', 'EXECUTE'), 'Authenticated users can execute seller_submit_draft');
 
 select * from extensions.finish();
 rollback;
