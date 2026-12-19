@@ -585,10 +585,10 @@ insert into public.orders(
 
 select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000012', true);
 select extensions.throws_ok(
-  $select public.select_nonpayment_resolution(
+  $throws$select public.select_nonpayment_resolution(
     '00000000-0000-4000-8000-000000000047',
     'END_WITHOUT_SALE'
-  )$,
+  )$throws$,
   'P0001',
   'Only the seller can choose this resolution',
   'Buyer cannot choose the seller non-payment resolution'
