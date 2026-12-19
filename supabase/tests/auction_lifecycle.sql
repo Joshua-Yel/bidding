@@ -1,5 +1,6 @@
 -- Run with: supabase test db
 -- Fixtures and all mutations are rolled back at the end of this file.
+-- Successor-offer tests cover invitation selection, response deadline, and acceptance.
 begin;
 
 create extension if not exists pgtap with schema extensions;
