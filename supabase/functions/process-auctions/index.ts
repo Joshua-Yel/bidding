@@ -28,5 +28,17 @@ Deno.serve(async (request) => {
     results.push({ auctionId: auction.id, result: settled.data, error: settled.error?.message ?? null });
   }
 
-  return Response.json({ activated: activated.data, releasedReservations: released.data, expiredOffers: expiredOffers.data, checked: due.data?.length ?? 0, results });
+  const failedSettlements = results.filter((result) => result.error !== null);
+  return Response.json(
+    {
+      activated: activated.data,
+      releasedReservations: released.data,
+      expiredOffers: expiredOffers.data,
+      checked: due.data?.length ?? 0,
+      settled: results.length - failedSettlements.length,
+      failed: failedSettlements.length,
+      results,
+    },
+    { status: failedSettlements.length > 0 ? 500 : 200 },
+  );
 });
