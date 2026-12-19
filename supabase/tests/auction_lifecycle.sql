@@ -4,7 +4,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(64);
+select extensions.plan(72);
 
 -- Isolated users and category for the transaction tests.
 insert into auth.users (
@@ -697,6 +697,41 @@ select extensions.is(
   (select count(*)::integer from public.bids b cross join relist_resolution_result r where b.auction_id = (r.result->>'newAuctionId')::uuid),
   0,
   'Fresh relisted auction starts with no copied bids'
+);
+
+
+-- Payment provider metadata is server-only; participants may read safe payment status only.
+select extensions.ok(
+  not has_table_privilege('anon', 'public.payments', 'SELECT'),
+  'Anonymous users cannot read payment records'
+);
+select extensions.ok(
+  not has_table_privilege('authenticated', 'public.payments', 'INSERT'),
+  'Authenticated users cannot insert payment records directly'
+);
+select extensions.ok(
+  not has_table_privilege('authenticated', 'public.payments', 'UPDATE'),
+  'Authenticated users cannot update payment records directly'
+);
+select extensions.ok(
+  not has_table_privilege('authenticated', 'public.payments', 'DELETE'),
+  'Authenticated users cannot delete payment records directly'
+);
+select extensions.ok(
+  not has_column_privilege('authenticated', 'public.payments', 'provider_payload', 'SELECT'),
+  'Payment provider payload is not readable by marketplace users'
+);
+select extensions.ok(
+  not has_column_privilege('authenticated', 'public.payments', 'provider_reference', 'SELECT'),
+  'Payment provider reference is not readable by marketplace users'
+);
+select extensions.ok(
+  not has_column_privilege('authenticated', 'public.payments', 'idempotency_key', 'SELECT'),
+  'Payment idempotency key is not readable by marketplace users'
+);
+select extensions.ok(
+  has_column_privilege('authenticated', 'public.payments', 'status', 'SELECT'),
+  'Authenticated order participants can read the safe payment status column'
 );
 
 select * from extensions.finish();
