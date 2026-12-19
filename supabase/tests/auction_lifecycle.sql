@@ -228,6 +228,10 @@ select extensions.is(
   'Accepted successor offer moves the auction to awaiting payment'
 );
 
+-- Restore the seller identity before creating the next seller-owned fixture.
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000011', true);
+select set_config('request.jwt.claim.role', 'authenticated', true);
+
 -- A valid buyer purchase must still be allowed to decrement inventory
 -- through the listing guard's narrowly-scoped transaction exception.
 insert into public.listings(
