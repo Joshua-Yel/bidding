@@ -3,7 +3,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(9);
+select extensions.plan(13);
 
 -- Isolated users and category for the transaction tests.
 insert into auth.users (
@@ -190,6 +190,24 @@ select extensions.throws_ok(
   'P0001',
   'Your account is not eligible to make offers',
   'Suspended account cannot submit an offer'
+);
+
+-- Trigger-only SECURITY DEFINER functions must remain unavailable through RPC.
+select extensions.ok(
+  not has_function_privilege('anon', 'public.guard_listing_account_status()', 'EXECUTE'),
+  'Anonymous users cannot execute the listing status trigger function'
+);
+select extensions.ok(
+  not has_function_privilege('authenticated', 'public.guard_listing_account_status()', 'EXECUTE'),
+  'Authenticated users cannot execute the listing status trigger function'
+);
+select extensions.ok(
+  not has_function_privilege('anon', 'public.set_order_currency()', 'EXECUTE'),
+  'Anonymous users cannot execute the order currency trigger function'
+);
+select extensions.ok(
+  not has_function_privilege('authenticated', 'public.set_order_currency()', 'EXECUTE'),
+  'Authenticated users cannot execute the order currency trigger function'
 );
 
 select * from extensions.finish();

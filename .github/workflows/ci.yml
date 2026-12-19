@@ -15,3 +15,19 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run build
+
+  database:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Supabase CLI (v2)
+        uses: supabase/setup-cli@v3
+        with:
+          version: v2.stable
+      - name: Start local Supabase stack
+        run: supabase start
+      - name: Run database tests
+        run: supabase test db
+      - name: Stop local Supabase stack
+        if: always()
+        run: supabase stop --no-backup
