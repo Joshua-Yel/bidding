@@ -3,7 +3,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(27);
+select extensions.plan(32);
 
 -- Isolated users and category for the transaction tests.
 insert into auth.users (
@@ -24,6 +24,11 @@ insert into auth.users (
   '00000000-0000-4000-8000-000000000013',
   'authenticated', 'authenticated', 'auction-restricted-test@example.invalid', '',
   now(), '{"provider":"email","providers":["email"]}', '{"full_name":"Restricted test buyer"}', now(), now()
+),
+(
+  '00000000-0000-4000-8000-000000000014',
+  'authenticated', 'authenticated', 'auction-successor-test@example.invalid', '',
+  now(), '{"provider":"email","providers":["email"]}', '{"full_name":"Auction successor test buyer"}', now(), now()
 );
 
 update public.profiles
@@ -139,6 +144,87 @@ select extensions.is(
   (select status::text from public.auctions where id = '00000000-0000-4000-8000-000000000042'),
   'NO_SALE',
   'Original auction remains closed and its history is preserved'
+);
+
+-- A seller can invite the next eligible bidder after the winner misses payment.
+insert into public.listings(
+  id, seller_id, category_id, listing_type, status, title, slug,
+  description, condition, quantity, location_city, shipping_details
+) values (
+  '00000000-0000-4000-8000-000000000034',
+  '00000000-0000-4000-8000-000000000011',
+  '00000000-0000-4000-8000-000000000021',
+  'AUCTION', 'ENDED', 'Successor invitation test item', 'successor-invitation-test-item',
+  'A sufficiently detailed description for the successor invitation test fixture.',
+  'USED', 1, 'Quezon City', 'Test shipping arrangement'
+);
+
+insert into public.auctions(
+  id, listing_id, status, starting_price_minor, current_price_minor,
+  min_increment_minor, starts_at, ends_at, winner_id, bid_count, bidder_count
+) values (
+  '00000000-0000-4000-8000-000000000043',
+  '00000000-0000-4000-8000-000000000034',
+  'AWAITING_PAYMENT', 10000, 15000, 1000,
+  now() - interval '2 days', now() - interval '1 day',
+  '00000000-0000-4000-8000-000000000012', 2, 2
+);
+
+insert into public.orders(
+  id, listing_id, auction_id, buyer_id, seller_id, item_subtotal_minor, payment_due_at
+) values (
+  '00000000-0000-4000-8000-000000000053',
+  '00000000-0000-4000-8000-000000000034',
+  '00000000-0000-4000-8000-000000000043',
+  '00000000-0000-4000-8000-000000000012',
+  '00000000-0000-4000-8000-000000000011',
+  15000, now() - interval '1 hour'
+);
+
+insert into public.bids(auction_id, bidder_id, amount_minor, idempotency_key)
+values
+  ('00000000-0000-4000-8000-000000000043', '00000000-0000-4000-8000-000000000012', 15000, '00000000-0000-4000-8000-000000000063'),
+  ('00000000-0000-4000-8000-000000000043', '00000000-0000-4000-8000-000000000014', 14000, '00000000-0000-4000-8000-000000000064');
+
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000011', true);
+select set_config('request.jwt.claim.role', 'authenticated', true);
+create temporary table successor_test_result as
+select public.select_nonpayment_resolution(
+  '00000000-0000-4000-8000-000000000043',
+  'OFFER_TO_NEXT_BIDDER'
+) as result;
+
+select extensions.is(
+  (select (result->>'success')::boolean from successor_test_result),
+  true,
+  'Seller can create a successor invitation after payment expiry'
+);
+select extensions.is(
+  (select bidder_id from public.successor_offers where auction_id = '00000000-0000-4000-8000-000000000043'),
+  '00000000-0000-4000-8000-000000000014'::uuid,
+  'Highest eligible non-winning bidder receives the invitation'
+);
+select extensions.ok(
+  (select response_deadline > now() from public.successor_offers where auction_id = '00000000-0000-4000-8000-000000000043'),
+  'Successor invitation receives a configured future response deadline'
+);
+
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000014', true);
+create temporary table successor_accept_result as
+select public.respond_to_successor_offer(
+  (select id from public.successor_offers where auction_id = '00000000-0000-4000-8000-000000000043'),
+  true
+) as result;
+
+select extensions.is(
+  (select (result->>'success')::boolean from successor_accept_result),
+  true,
+  'Invited next bidder can accept the successor offer'
+);
+select extensions.is(
+  (select status::text from public.auctions where id = '00000000-0000-4000-8000-000000000043'),
+  'AWAITING_PAYMENT',
+  'Accepted successor offer moves the auction to awaiting payment'
 );
 
 -- A valid buyer purchase must still be allowed to decrement inventory
