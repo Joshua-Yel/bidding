@@ -4,7 +4,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(32);
+select extensions.plan(43);
 
 -- Isolated users and category for the transaction tests.
 insert into auth.users (
@@ -268,6 +268,159 @@ select extensions.ok(
       and o.buyer_id = '00000000-0000-4000-8000-000000000012'
   ),
   'Order snapshot is written after the order row is created'
+);
+
+-- Fixed-price Make an Offer lifecycle: submit, seller counter, buyer accepts.
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000012', true);
+select set_config('request.jwt.claim.role', 'authenticated', true);
+create temporary table offer_submit_result as
+select public.submit_offer(
+  '00000000-0000-4000-8000-000000000033',
+  6000,
+  '00000000-0000-4000-8000-000000000071'
+) as result;
+
+select extensions.is(
+  (select (result->>'success')::boolean from offer_submit_result),
+  true,
+  'Buyer can submit a Make an Offer proposal'
+);
+
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000011', true);
+create temporary table offer_counter_result as
+select public.respond_to_offer(
+  (select (result->>'offerId')::uuid from offer_submit_result),
+  'COUNTER',
+  7000
+) as result;
+
+select extensions.is(
+  (select status::text from public.offers where id = (select (result->>'offerId')::uuid from offer_submit_result)),
+  'COUNTERED',
+  'Seller can counter an eligible buyer offer'
+);
+
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000012', true);
+create temporary table offer_accept_result as
+select public.respond_to_offer(
+  (select (result->>'offerId')::uuid from offer_submit_result),
+  'ACCEPT_COUNTER',
+  null
+) as result;
+
+select extensions.is(
+  (select status::text from public.offers where id = (select (result->>'offerId')::uuid from offer_submit_result)),
+  'CONVERTED_TO_ORDER',
+  'Buyer acceptance converts the counteroffer into an order'
+);
+select extensions.is(
+  (select quantity from public.listings where id = '00000000-0000-4000-8000-000000000033'),
+  0,
+  'Accepted counteroffer reserves the final unit'
+);
+
+-- Buy Now must atomically create an order and close the auction/listing.
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000011', true);
+insert into public.listings(
+  id, seller_id, category_id, listing_type, status, title, slug,
+  description, condition, quantity, location_city, shipping_details
+) values (
+  '00000000-0000-4000-8000-000000000035',
+  '00000000-0000-4000-8000-000000000011',
+  '00000000-0000-4000-8000-000000000021',
+  'AUCTION_WITH_BUY_NOW', 'ACTIVE', 'Buy Now transaction test item', 'buy-now-transaction-test-item',
+  'A sufficiently detailed description for the Buy Now test fixture.',
+  'USED', 1, 'Quezon City', 'Test shipping arrangement'
+);
+insert into public.auctions(
+  id, listing_id, status, starting_price_minor, current_price_minor,
+  min_increment_minor, buy_now_price_minor, buy_now_policy, starts_at, ends_at
+) values (
+  '00000000-0000-4000-8000-000000000045',
+  '00000000-0000-4000-8000-000000000035',
+  'ACTIVE', 10000, 10000, 1000, 25000, 'UNTIL_AUCTION_END',
+  now() - interval '1 hour', now() + interval '1 hour'
+);
+
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000012', true);
+create temporary table buy_now_test_result as
+select public.buy_now(
+  '00000000-0000-4000-8000-000000000045',
+  '00000000-0000-4000-8000-000000000072'
+) as result;
+
+select extensions.is(
+  (select (result->>'success')::boolean from buy_now_test_result),
+  true,
+  'Eligible buyer can complete Buy Now'
+);
+select extensions.is(
+  (select status::text from public.auctions where id = '00000000-0000-4000-8000-000000000045'),
+  'AWAITING_PAYMENT',
+  'Buy Now moves the auction into awaiting payment'
+);
+select extensions.is(
+  (select status::text from public.listings where id = '00000000-0000-4000-8000-000000000035'),
+  'SOLD',
+  'Buy Now marks the listing sold'
+
+);
+
+-- Bidding must enforce increments, update the leader, and extend near-end auctions.
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000011', true);
+insert into public.listings(
+  id, seller_id, category_id, listing_type, status, title, slug,
+  description, condition, quantity, location_city, shipping_details
+) values (
+  '00000000-0000-4000-8000-000000000036',
+  '00000000-0000-4000-8000-000000000011',
+  '00000000-0000-4000-8000-000000000021',
+  'AUCTION', 'ACTIVE', 'Bid transaction test item', 'bid-transaction-test-item',
+  'A sufficiently detailed description for the bidding test fixture.',
+  'USED', 1, 'Quezon City', 'Test shipping arrangement'
+);
+insert into public.auctions(
+  id, listing_id, status, starting_price_minor, current_price_minor,
+  min_increment_minor, starts_at, ends_at
+) values (
+  '00000000-0000-4000-8000-000000000046',
+  '00000000-0000-4000-8000-000000000036',
+  'ACTIVE', 10000, 10000, 1000, now() - interval '1 hour', now() + interval '60 seconds'
+);
+
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000012', true);
+create temporary table bid_test_result as
+select public.place_bid(
+  '00000000-0000-4000-8000-000000000046',
+  12000,
+  '00000000-0000-4000-8000-000000000073'
+) as result;
+
+select extensions.is(
+  (select (result->>'accepted')::boolean from bid_test_result),
+  true,
+  'Eligible buyer can place a valid auction bid'
+);
+select extensions.is(
+  (select current_price_minor from public.auctions where id = '00000000-0000-4000-8000-000000000046'),
+  12000::bigint,
+  'Accepted bid updates the current auction price'
+);
+select extensions.ok(
+  (select ends_at > now() + interval '60 seconds' from public.auctions where id = '00000000-0000-4000-8000-000000000046'),
+  'Near-end bid triggers the configured anti-sniping extension'
+);
+
+create temporary table bid_duplicate_result as
+select public.place_bid(
+  '00000000-0000-4000-8000-000000000046',
+  12000,
+  '00000000-0000-4000-8000-000000000073'
+) as result;
+select extensions.is(
+  (select (result->>'duplicate')::boolean from bid_duplicate_result),
+  true,
+  'Retrying the same bid idempotency key does not create a second bid'
 );
 
 -- A suspended account must not be able to submit a new offer.
