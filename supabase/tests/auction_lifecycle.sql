@@ -4,7 +4,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(52);
+select extensions.plan(58);
 
 -- Isolated users and category for the transaction tests.
 insert into auth.users (
@@ -545,6 +545,86 @@ select extensions.is((select status::text from public.offers where id = '0000000
 select extensions.is(public.expire_marketplace_offers(), 0, 'Repeated offer-expiry worker pass is idempotent');
 
 select set_config('request.jwt.claim.role', 'authenticated', true);
+
+
+-- Seller can explicitly end an unpaid auction without relisting it.
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000011', true);
+select set_config('request.jwt.claim.role', 'authenticated', true);
+insert into public.listings(
+  id, seller_id, category_id, listing_type, status, title, slug,
+  description, condition, quantity, location_city, shipping_details
+) values (
+  '00000000-0000-4000-8000-000000000039',
+  '00000000-0000-4000-8000-000000000011',
+  '00000000-0000-4000-8000-000000000021',
+  'AUCTION', 'ENDED', 'End without sale test item', 'end-without-sale-test-item',
+  'A sufficiently detailed description for the end without sale test fixture.',
+  'USED', 1, 'Quezon City', 'Test shipping arrangement'
+);
+insert into public.auctions(
+  id, listing_id, status, starting_price_minor, current_price_minor,
+  min_increment_minor, starts_at, ends_at, winner_id
+) values (
+  '00000000-0000-4000-8000-000000000047',
+  '00000000-0000-4000-8000-000000000039',
+  'AWAITING_PAYMENT', 10000, 12000, 1000,
+  now() - interval '2 days', now() - interval '1 day',
+  '00000000-0000-4000-8000-000000000012'
+);
+insert into public.orders(
+  id, listing_id, auction_id, buyer_id, seller_id,
+  item_subtotal_minor, payment_due_at
+) values (
+  '00000000-0000-4000-8000-000000000055',
+  '00000000-0000-4000-8000-000000000039',
+  '00000000-0000-4000-8000-000000000047',
+  '00000000-0000-4000-8000-000000000012',
+  '00000000-0000-4000-8000-000000000011',
+  12000, now() - interval '1 hour'
+);
+
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000012', true);
+select extensions.throws_ok(
+  $select public.select_nonpayment_resolution(
+    '00000000-0000-4000-8000-000000000047',
+    'END_WITHOUT_SALE'
+  )$,
+  'P0001',
+  'Only the seller can choose this resolution',
+  'Buyer cannot choose the seller non-payment resolution'
+);
+
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000011', true);
+create temporary table end_without_sale_result as
+select public.select_nonpayment_resolution(
+  '00000000-0000-4000-8000-000000000047',
+  'END_WITHOUT_SALE'
+) as result;
+select extensions.is(
+  (select (result->>'success')::boolean from end_without_sale_result),
+  true,
+  'Seller can end an unpaid auction without a sale'
+);
+select extensions.is(
+  (select status::text from public.orders where id = '00000000-0000-4000-8000-000000000055'),
+  'PAYMENT_EXPIRED',
+  'End-without-sale resolution expires the unpaid winner order'
+);
+select extensions.is(
+  (select status::text from public.auctions where id = '00000000-0000-4000-8000-000000000047'),
+  'NO_SALE',
+  'End-without-sale resolution closes the auction as no sale'
+);
+select extensions.is(
+  (select status::text from public.listings where id = '00000000-0000-4000-8000-000000000039'),
+  'UNSOLD',
+  'End-without-sale resolution marks the listing unsold'
+);
+select extensions.is(
+  (select status::text from public.auction_resolutions where auction_id = '00000000-0000-4000-8000-000000000047'),
+  'COMPLETED',
+  'End-without-sale resolution is recorded as completed'
+);
 
 select * from extensions.finish();
 rollback;
