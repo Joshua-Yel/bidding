@@ -4,7 +4,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(43);
+select extensions.plan(52);
 
 -- Isolated users and category for the transaction tests.
 insert into auth.users (
@@ -470,6 +470,81 @@ select extensions.ok(has_function_privilege('authenticated', 'public.seller_subm
 
 select extensions.ok(not has_function_privilege('anon', 'public.attach_listing_image(uuid,text,text)', 'EXECUTE'), 'Anonymous users cannot execute the legacy attach_listing_image overload');
 select extensions.ok(has_function_privilege('authenticated', 'public.attach_listing_image(uuid,text,text)', 'EXECUTE'), 'Authenticated users can execute the legacy attach_listing_image overload');
+
+
+-- Payment expiry restores reserved inventory and is safe to retry.
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000011', true);
+select set_config('request.jwt.claim.role', 'authenticated', true);
+insert into public.listings(
+  id, seller_id, category_id, listing_type, status, title, slug,
+  description, condition, quantity, location_city, shipping_details,
+  fixed_price_minor
+) values (
+  '00000000-0000-4000-8000-000000000037',
+  '00000000-0000-4000-8000-000000000011',
+  '00000000-0000-4000-8000-000000000021',
+  'FIXED_PRICE', 'SOLD', 'Expired reservation test item', 'expired-reservation-test-item',
+  'A sufficiently detailed description for the expired reservation test.',
+  'USED', 0, 'Quezon City', 'Test shipping arrangement', 10000
+);
+insert into public.orders(
+  id, listing_id, buyer_id, seller_id, status, item_subtotal_minor, payment_due_at
+) values (
+  '00000000-0000-4000-8000-000000000054',
+  '00000000-0000-4000-8000-000000000037',
+  '00000000-0000-4000-8000-000000000012',
+  '00000000-0000-4000-8000-000000000011',
+  'PENDING_PAYMENT', 10000, now() - interval '1 hour'
+);
+insert into public.inventory_reservations(
+  id, listing_id, buyer_id, order_id, quantity, status, expires_at
+) values (
+  '00000000-0000-4000-8000-000000000074',
+  '00000000-0000-4000-8000-000000000037',
+  '00000000-0000-4000-8000-000000000012',
+  '00000000-0000-4000-8000-000000000054',
+  1, 'ACTIVE', now() - interval '1 minute'
+);
+
+insert into public.listings(
+  id, seller_id, category_id, listing_type, status, title, slug,
+  description, condition, quantity, location_city, shipping_details,
+  fixed_price_minor, offer_enabled
+) values (
+  '00000000-0000-4000-8000-000000000038',
+  '00000000-0000-4000-8000-000000000011',
+  '00000000-0000-4000-8000-000000000021',
+  'FIXED_PRICE', 'ACTIVE', 'Expired offer test item', 'expired-offer-test-item',
+  'A sufficiently detailed description for the expired offer test.',
+  'USED', 1, 'Quezon City', 'Test shipping arrangement', 10000, true
+);
+insert into public.offers(
+  id, listing_id, buyer_id, seller_id, amount_minor, status, expires_at
+) values (
+  '00000000-0000-4000-8000-000000000075',
+  '00000000-0000-4000-8000-000000000038',
+  '00000000-0000-4000-8000-000000000012',
+  '00000000-0000-4000-8000-000000000011',
+  6000, 'PENDING', now() - interval '1 minute'
+);
+
+select set_config('request.jwt.claim.role', 'service_role', true);
+create temporary table release_expired_result as
+select public.release_expired_inventory_reservations() as released;
+select extensions.is((select released from release_expired_result), 1, 'Worker releases one expired inventory reservation');
+select extensions.is((select status::text from public.orders where id = '00000000-0000-4000-8000-000000000054'), 'PAYMENT_EXPIRED', 'Expired reservation marks its pending order payment-expired');
+select extensions.is((select quantity from public.listings where id = '00000000-0000-4000-8000-000000000037'), 1, 'Expired reservation restores the reserved inventory quantity');
+select extensions.is((select status::text from public.listings where id = '00000000-0000-4000-8000-000000000037'), 'ACTIVE', 'Restored sold listing becomes active again');
+select extensions.is((select status from public.inventory_reservations where id = '00000000-0000-4000-8000-000000000074'), 'EXPIRED', 'Released reservation is marked expired');
+select extensions.is(public.release_expired_inventory_reservations(), 0, 'Repeated inventory-release worker pass is idempotent');
+
+create temporary table expire_offers_result as
+select public.expire_marketplace_offers() as expired;
+select extensions.is((select expired from expire_offers_result), 1, 'Worker expires one overdue marketplace offer');
+select extensions.is((select status::text from public.offers where id = '00000000-0000-4000-8000-000000000075'), 'EXPIRED', 'Overdue pending offer transitions to expired');
+select extensions.is(public.expire_marketplace_offers(), 0, 'Repeated offer-expiry worker pass is idempotent');
+
+select set_config('request.jwt.claim.role', 'authenticated', true);
 
 select * from extensions.finish();
 rollback;
