@@ -684,17 +684,17 @@ select extensions.is(
   'Original listing is marked unsold when relisted'
 );
 select extensions.is(
-  (select status::text from public.listings where id = ((result->>'newListingId')::uuid) from relist_resolution_result),
+  (select l.status::text from public.listings l cross join relist_resolution_result r where l.id = (r.result->>'newListingId')::uuid),
   'ACTIVE',
   'Relisting creates a new active listing'
 );
 select extensions.is(
-  (select status::text from public.auctions where id = ((result->>'newAuctionId')::uuid) from relist_resolution_result),
+  (select a.status::text from public.auctions a cross join relist_resolution_result r where a.id = (r.result->>'newAuctionId')::uuid),
   'ACTIVE',
   'Relisting creates a fresh active auction'
 );
 select extensions.is(
-  (select count(*)::integer from public.bids where auction_id = ((result->>'newAuctionId')::uuid) from relist_resolution_result),
+  (select count(*)::integer from public.bids b cross join relist_resolution_result r where b.auction_id = (r.result->>'newAuctionId')::uuid),
   0,
   'Fresh relisted auction starts with no copied bids'
 );
