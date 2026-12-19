@@ -147,7 +147,7 @@ select extensions.is(
   'Original auction remains closed and its history is preserved'
 );
 
--- A seller can invite the next eligible bidder after the winner misses payment.
+-- Seller-selected next-bidder resolution: invite, deadline, and acceptance lifecycle.
 insert into public.listings(
   id, seller_id, category_id, listing_type, status, title, slug,
   description, condition, quantity, location_city, shipping_details
