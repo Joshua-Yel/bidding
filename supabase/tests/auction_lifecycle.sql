@@ -4,7 +4,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(58);
+select extensions.plan(64);
 
 -- Isolated users and category for the transaction tests.
 insert into auth.users (
@@ -624,6 +624,79 @@ select extensions.is(
   (select status::text from public.auction_resolutions where auction_id = '00000000-0000-4000-8000-000000000047'),
   'COMPLETED',
   'End-without-sale resolution is recorded as completed'
+);
+
+
+-- Relisting creates a fresh active listing and auction while preserving the old ledger.
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000011', true);
+select set_config('request.jwt.claim.role', 'authenticated', true);
+insert into public.listings(
+  id, seller_id, category_id, listing_type, status, title, slug,
+  description, condition, quantity, location_city, shipping_details,
+  fixed_price_minor, offer_enabled
+) values (
+  '00000000-0000-4000-8000-000000000040',
+  '00000000-0000-4000-8000-000000000011',
+  '00000000-0000-4000-8000-000000000021',
+  'AUCTION', 'ENDED', 'Relist after nonpayment test item', 'relist-after-nonpayment-test-item',
+  'A sufficiently detailed description for the relist nonpayment test fixture.',
+  'USED', 2, 'Quezon City', 'Test shipping arrangement', null, false
+);
+insert into public.auctions(
+  id, listing_id, status, starting_price_minor, current_price_minor,
+  min_increment_minor, starts_at, ends_at, winner_id
+) values (
+  '00000000-0000-4000-8000-000000000048',
+  '00000000-0000-4000-8000-000000000040',
+  'AWAITING_PAYMENT', 10000, 12000, 1000,
+  now() - interval '2 days', now() - interval '1 day',
+  '00000000-0000-4000-8000-000000000012'
+);
+insert into public.orders(
+  id, listing_id, auction_id, buyer_id, seller_id,
+  item_subtotal_minor, payment_due_at
+) values (
+  '00000000-0000-4000-8000-000000000056',
+  '00000000-0000-4000-8000-000000000040',
+  '00000000-0000-4000-8000-000000000048',
+  '00000000-0000-4000-8000-000000000012',
+  '00000000-0000-4000-8000-000000000011',
+  12000, now() - interval '1 hour'
+);
+create temporary table relist_resolution_result as
+select public.select_nonpayment_resolution(
+  '00000000-0000-4000-8000-000000000048',
+  'RELIST'
+) as result;
+select extensions.is(
+  (select (result->>'success')::boolean from relist_resolution_result),
+  true,
+  'Seller can relist an auction after winner non-payment'
+);
+select extensions.is(
+  (select status::text from public.auctions where id = '00000000-0000-4000-8000-000000000048'),
+  'NO_SALE',
+  'Original auction closes as no sale when relisted'
+);
+select extensions.is(
+  (select status::text from public.listings where id = '00000000-0000-4000-8000-000000000040'),
+  'UNSOLD',
+  'Original listing is marked unsold when relisted'
+);
+select extensions.is(
+  (select l.status::text from public.listings l cross join relist_resolution_result r where l.id = (r.result->>'newListingId')::uuid),
+  'ACTIVE',
+  'Relisting creates a new active listing'
+);
+select extensions.is(
+  (select a.status::text from public.auctions a cross join relist_resolution_result r where a.id = (r.result->>'newAuctionId')::uuid),
+  'ACTIVE',
+  'Relisting creates a fresh active auction'
+);
+select extensions.is(
+  (select count(*)::integer from public.bids b cross join relist_resolution_result r where b.auction_id = (r.result->>'newAuctionId')::uuid),
+  0,
+  'Fresh relisted auction starts with no copied bids'
 );
 
 select * from extensions.finish();
