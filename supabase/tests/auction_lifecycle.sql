@@ -3,7 +3,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(25);
+select extensions.plan(27);
 
 -- Isolated users and category for the transaction tests.
 insert into auth.users (
@@ -223,6 +223,9 @@ select extensions.ok(not has_function_privilege('anon', 'public.seller_duplicate
 select extensions.ok(has_function_privilege('authenticated', 'public.seller_duplicate_listing(uuid)', 'EXECUTE'), 'Authenticated users can execute seller_duplicate_listing');
 select extensions.ok(not has_function_privilege('anon', 'public.seller_submit_draft(uuid)', 'EXECUTE'), 'Anonymous users cannot execute seller_submit_draft');
 select extensions.ok(has_function_privilege('authenticated', 'public.seller_submit_draft(uuid)', 'EXECUTE'), 'Authenticated users can execute seller_submit_draft');
+
+select extensions.ok(not has_function_privilege('anon', 'public.attach_listing_image(uuid,text,text)', 'EXECUTE'), 'Anonymous users cannot execute the legacy attach_listing_image overload');
+select extensions.ok(has_function_privilege('authenticated', 'public.attach_listing_image(uuid,text,text)', 'EXECUTE'), 'Authenticated users can execute the legacy attach_listing_image overload');
 
 select * from extensions.finish();
 rollback;
