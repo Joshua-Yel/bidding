@@ -1,6 +1,7 @@
 -- Collect fulfillment details and finalize shipping price before checkout.
 alter table public.orders
   add column if not exists shipping_quote_minor bigint,
+  add column if not exists shipping_quote_due_at timestamptz,
   add column if not exists shipping_quote_status text not null default 'NOT_REQUIRED',
   add column if not exists shipping_quote_note text,
   add column if not exists shipping_quoted_at timestamptz,
@@ -41,6 +42,10 @@ begin
   if v_order.payment_due_at is not null and v_order.payment_due_at <= clock_timestamp() then
     raise exception 'The payment deadline has passed';
   end if;
+  if v_order.shipping_quote_due_at is not null and v_order.shipping_quote_due_at <= clock_timestamp()
+     and v_order.shipping_quote_status in ('REQUESTED','QUOTED') then
+    raise exception 'The shipping quote deadline has passed';
+  end if;
 
   if upper(p_method)='SHIP' then
     if p_address is null or jsonb_typeof(p_address) is distinct from 'object'
@@ -65,9 +70,11 @@ begin
     update public.orders set fulfillment_method='SHIP',shipping_address_snapshot=v_address,
       shipping_minor=0,shipping_quote_minor=null,shipping_quote_status='REQUESTED',
       shipping_quote_note=null,shipping_quoted_at=null,shipping_quote_accepted_at=null,
+      shipping_quote_due_at=clock_timestamp()+make_interval(hours => v_settings.winner_payment_hours),
       payment_due_at=null,updated_at=clock_timestamp() where id=p_order_id;
-    update public.inventory_reservations set expires_at='infinity'::timestamptz
-      where order_id=p_order_id and status='ACTIVE';
+    update public.inventory_reservations
+    set expires_at=(select shipping_quote_due_at from public.orders where id=p_order_id)
+    where order_id=p_order_id and status='ACTIVE';
   else
     v_payment_due_at := coalesce(
       v_order.payment_due_at,
@@ -76,7 +83,7 @@ begin
     update public.orders set fulfillment_method='PICKUP',shipping_address_snapshot=null,
       shipping_minor=0,shipping_quote_minor=0,shipping_quote_status='NOT_REQUIRED',
       shipping_quote_note=null,shipping_quoted_at=null,shipping_quote_accepted_at=null,
-      payment_due_at=v_payment_due_at,updated_at=clock_timestamp() where id=p_order_id;
+      shipping_quote_due_at=null,payment_due_at=v_payment_due_at,updated_at=clock_timestamp() where id=p_order_id;
     update public.inventory_reservations set expires_at=v_payment_due_at
       where order_id=p_order_id and status='ACTIVE';
   end if;
@@ -104,8 +111,8 @@ begin
   if v_order.shipping_quote_status not in ('REQUESTED','QUOTED') then
     raise exception 'Shipping quote can no longer be changed';
   end if;
-  if v_order.payment_due_at is not null and v_order.payment_due_at<=clock_timestamp() then
-    raise exception 'The payment deadline has passed';
+  if v_order.shipping_quote_due_at is null or v_order.shipping_quote_due_at<=clock_timestamp() then
+    raise exception 'The shipping quote deadline has passed';
   end if;
   update public.orders set shipping_quote_minor=p_shipping_minor,
     shipping_quote_status='QUOTED',
@@ -134,11 +141,12 @@ begin
      or v_order.shipping_quote_status<>'QUOTED' or v_order.shipping_quote_minor is null then
     raise exception 'There is no shipping quote to accept';
   end if;
-  if v_order.payment_due_at is not null and v_order.payment_due_at<=clock_timestamp() then
-    raise exception 'The payment deadline has passed';
+  if v_order.shipping_quote_due_at is null or v_order.shipping_quote_due_at<=clock_timestamp() then
+    raise exception 'The shipping quote deadline has passed';
   end if;
   update public.orders set shipping_minor=shipping_quote_minor,
     shipping_quote_status='ACCEPTED',shipping_quote_accepted_at=clock_timestamp(),
+    shipping_quote_due_at=null,
     payment_due_at=clock_timestamp()+make_interval(hours => v_settings.winner_payment_hours),
     updated_at=clock_timestamp() where id=p_order_id;
   update public.inventory_reservations
