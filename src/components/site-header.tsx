@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search, Menu, X, Gavel, UserRound, Heart, Store, MessageCircle, ChevronDown, LogOut, Package, Bell } from "lucide-react";
+import { Search, Menu, X, Gavel, UserRound, Heart, Store, MessageCircle, ChevronDown, LogOut, Package, Bell, ShieldCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
-type HeaderUser = { id: string; email?: string; name?: string };
+type HeaderUser = { id: string; email?: string; name?: string; isAdmin?: boolean };
 
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
@@ -29,7 +29,7 @@ export function SiteHeader() {
       supabase.auth.getSession().then(({ data }) => {
         const currentUser = data.session?.user;
         if (!alive) return;
-        setUser(currentUser ? { id: currentUser.id, email: currentUser.email, name: currentUser.user_metadata?.full_name ?? currentUser.user_metadata?.name } : null);
+        setUser(currentUser ? { id: currentUser.id, email: currentUser.email, name: currentUser.user_metadata?.full_name ?? currentUser.user_metadata?.name, isAdmin: currentUser.app_metadata?.role === "admin" } : null);
         if (currentUser) {
           void loadUnread(currentUser.id);
           channel = supabase.channel(`notifications-header-${currentUser.id}`)
@@ -40,7 +40,7 @@ export function SiteHeader() {
       const result = supabase.auth.onAuthStateChange((_event, session) => {
         const currentUser = session?.user;
         if (alive) {
-          setUser(currentUser ? { id: currentUser.id, email: currentUser.email, name: currentUser.user_metadata?.full_name ?? currentUser.user_metadata?.name } : null);
+          setUser(currentUser ? { id: currentUser.id, email: currentUser.email, name: currentUser.user_metadata?.full_name ?? currentUser.user_metadata?.name, isAdmin: currentUser.app_metadata?.role === "admin" } : null);
           if (currentUser) void loadUnread(currentUser.id);
           else setUnread(0);
         }
@@ -85,6 +85,7 @@ export function SiteHeader() {
             <Link href="/account/bids" onClick={() => setAccountOpen(false)}><Gavel size={15}/> My Bids</Link>
             <Link href="/account/orders" onClick={() => setAccountOpen(false)}><Package size={15}/> Orders</Link>
             <Link href="/seller" onClick={() => setAccountOpen(false)}><Store size={15}/> Seller Workspace</Link>
+            {user.isAdmin && <Link href="/admin/reports" onClick={() => setAccountOpen(false)}><ShieldCheck size={15}/> Admin reports</Link>}
             <button type="button" onClick={signOut}><LogOut size={15}/> Sign out</button>
           </div>}
         </div> : <Link href="/login" className="account-link"><UserRound size={17}/> <span>Sign in</span></Link>}
@@ -93,6 +94,6 @@ export function SiteHeader() {
       <button className="mobile-menu" onClick={() => setOpen(!open)} aria-label={open ? "Close menu" : "Open menu"}>{open ? <X/> : <Menu/>}</button>
     </div>
     <div className="category-bar"><nav className="page-shell category-nav"><Link href="/browse">Browse all</Link><Link href="/auctions">Auctions</Link><Link href="/auctions?sort=ending">Ending soon</Link><Link href="/browse?type=fixed">Buy now</Link><Link href="/how-it-works">How bidding works</Link></nav></div>
-    {open && <nav className="mobile-drawer"><Link href="/browse" onClick={()=>setOpen(false)}>Browse all</Link><Link href="/auctions" onClick={()=>setOpen(false)}>Auctions</Link><Link href="/watchlist" onClick={()=>setOpen(false)}>Watchlist</Link><Link href="/messages" onClick={()=>setOpen(false)}>Messages</Link>{user && <Link href="/notifications" onClick={()=>setOpen(false)}>Notifications{unread > 0 ? ` (${unread})` : ""}</Link>}<Link href="/sell" onClick={()=>setOpen(false)}>+ Sell an item</Link>{user ? <><Link href="/account" onClick={()=>setOpen(false)}>My account</Link><button type="button" onClick={signOut}>Sign out</button></> : <Link href="/login" onClick={()=>setOpen(false)}>Sign in</Link>}</nav>}
+    {open && <nav className="mobile-drawer"><Link href="/browse" onClick={()=>setOpen(false)}>Browse all</Link><Link href="/auctions" onClick={()=>setOpen(false)}>Auctions</Link><Link href="/watchlist" onClick={()=>setOpen(false)}>Watchlist</Link><Link href="/messages" onClick={()=>setOpen(false)}>Messages</Link>{user && <Link href="/notifications" onClick={()=>setOpen(false)}>Notifications{unread > 0 ? ` (${unread})` : ""}</Link>}<Link href="/sell" onClick={()=>setOpen(false)}>+ Sell an item</Link>{user ? <>{user.isAdmin && <Link href="/admin/reports" onClick={()=>setOpen(false)}>Admin reports</Link>}<Link href="/account" onClick={()=>setOpen(false)}>My account</Link><button type="button" onClick={signOut}>Sign out</button></> : <Link href="/login" onClick={()=>setOpen(false)}>Sign in</Link>}</nav>}
   </header>;
 }
