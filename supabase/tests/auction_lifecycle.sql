@@ -899,7 +899,7 @@ insert into public.orders(
   '00000000-0000-4000-8000-000000000057',
   '00000000-0000-4000-8000-000000000012',
   '00000000-0000-4000-8000-000000000011',
-  'PAID', 15000
+  'PENDING_PAYMENT', 15000
 );
 
 select extensions.throws_ok(
@@ -1002,7 +1002,7 @@ insert into public.orders(
   '00000000-0000-4000-8000-000000000059',
   '00000000-0000-4000-8000-000000000012',
   '00000000-0000-4000-8000-000000000011',
-  'PAID', 8000
+  'PENDING_PAYMENT', 8000
 );
 select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000012', true);
 select public.buyer_set_order_fulfillment(
@@ -1013,6 +1013,7 @@ select extensions.is(
   'PICKUP',
   'Buyer can choose pickup without entering a delivery address'
 );
+update public.orders set status='PAID' where id='00000000-0000-4000-8000-000000000060';
 select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000011', true);
 select public.seller_start_order_fulfillment(
   '00000000-0000-4000-8000-000000000060', null, null, null, 'Pickup at seller location by appointment'
