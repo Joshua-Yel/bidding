@@ -598,3 +598,11 @@ body>div{min-height:100vh}
 .notification-empty strong{color:var(--ink);font-size:14px}
 .notification-empty span{font-size:12px}
 @media(max-width:700px){.notification-heading{align-items:flex-start;flex-direction:column}.notification-item{padding:15px 12px;gap:10px}.notification-icon{width:32px;height:32px;flex-basis:32px}.notification-actions{gap:13px}}
+
+
+/* Order fulfillment forms */
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%;margin:6px 0}
+.form-grid label,.resolution-actions>label{display:flex;flex-direction:column;gap:6px;color:var(--ink);font-size:11px;font-weight:600;width:100%}
+.form-grid input,.resolution-actions input,.resolution-actions select,.resolution-actions textarea{width:100%;min-height:39px;padding:9px 10px;border:1px solid var(--line);border-radius:2px;background:#fff;color:var(--ink);font:inherit;font-weight:400}
+.resolution-actions textarea{resize:vertical}
+@media(max-width:700px){.form-grid{grid-template-columns:1fr}}
