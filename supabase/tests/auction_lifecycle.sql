@@ -4,7 +4,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(132);
+select extensions.plan(135);
 
 -- Isolated users and category for the transaction tests.
 insert into auth.users (
@@ -1260,6 +1260,25 @@ select extensions.is(
   (select status from public.auctions where id='00000000-0000-4000-8000-000000000063'),
   'NO_SALE',
   'Seller can resolve an auction after the worker has already expired its payment order'
+);
+
+select extensions.ok(
+  exists (
+    select 1 from pg_policies
+    where schemaname='public' and tablename='bids'
+      and policyname='Sellers can read bids on their listings'
+      and cmd='SELECT'
+  ),
+  'Sellers can read accepted bids on their own listings'
+);
+select extensions.ok(
+  position('/seller/listings/' in pg_get_functiondef('public.notify_marketplace_event()'::regprocedure)) > 0
+  and position('/auctions/' in pg_get_functiondef('public.notify_marketplace_event()'::regprocedure)) > 0,
+  'Bid notifications use valid seller and buyer listing routes'
+);
+select extensions.ok(
+  position('AUCTION_WON' in pg_get_functiondef('public.settle_auction(uuid)'::regprocedure)) > 0,
+  'Auction settlement notifies the winning buyer'
 );
 
 select * from extensions.finish();
