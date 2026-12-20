@@ -62,7 +62,7 @@ begin
     update public.orders set fulfillment_method='SHIP',shipping_address_snapshot=v_address,
       shipping_minor=0,shipping_quote_minor=null,shipping_quote_status='REQUESTED',
       shipping_quote_note=null,shipping_quoted_at=null,shipping_quote_accepted_at=null,
-      updated_at=clock_timestamp() where id=p_order_id;
+      payment_due_at=null,updated_at=clock_timestamp() where id=p_order_id;
   else
     update public.orders set fulfillment_method='PICKUP',shipping_address_snapshot=null,
       shipping_minor=0,shipping_quote_minor=0,shipping_quote_status='NOT_REQUIRED',
@@ -109,9 +109,13 @@ $$;
 create or replace function public.buyer_accept_shipping_quote(p_order_id uuid)
 returns jsonb language plpgsql security definer set search_path=public
 as $$
-declare v_user uuid:=auth.uid(); v_order public.orders%rowtype;
+declare
+  v_user uuid:=auth.uid();
+  v_order public.orders%rowtype;
+  v_settings public.platform_settings%rowtype;
 begin
   if v_user is null then raise exception 'Authentication required'; end if;
+  select * into v_settings from public.platform_settings where id=true;
   select * into v_order from public.orders where id=p_order_id for update;
   if not found then raise exception 'Order not found'; end if;
   if v_order.buyer_id<>v_user then raise exception 'Only the buyer can accept this quote'; end if;
@@ -124,6 +128,7 @@ begin
   end if;
   update public.orders set shipping_minor=shipping_quote_minor,
     shipping_quote_status='ACCEPTED',shipping_quote_accepted_at=clock_timestamp(),
+    payment_due_at=clock_timestamp()+make_interval(hours => v_settings.winner_payment_hours),
     updated_at=clock_timestamp() where id=p_order_id;
   return jsonb_build_object('success',true,'shipping_minor',v_order.shipping_quote_minor);
 end;
