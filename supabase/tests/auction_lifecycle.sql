@@ -4,7 +4,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(141);
+select extensions.plan(153);
 
 -- Isolated users and category for the transaction tests.
 insert into auth.users (
@@ -1364,6 +1364,118 @@ select extensions.ok(
     where pubname='supabase_realtime' and schemaname='public' and tablename='bids'
   ),
   'Bid rows are published for seller bid activity updates'
+);
+
+
+-- Marketplace reporting: authenticated users can report permitted targets,
+-- while only app_metadata administrators can review and close reports.
+insert into auth.users (
+  id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+) values (
+  '00000000-0000-4000-8000-000000000015',
+  'authenticated', 'authenticated', 'auction-admin-test@example.invalid', '',
+  now(), '{"provider":"email","providers":["email"],"role":"admin"}',
+  '{"full_name":"Marketplace test admin"}', now(), now()
+);
+
+select extensions.ok(
+  (select relrowsecurity from pg_class where oid='public.reports'::regclass),
+  'Marketplace reports have row-level security enabled'
+);
+select extensions.ok(
+  not has_table_privilege('anon','public.reports','SELECT'),
+  'Anonymous users cannot read marketplace reports'
+);
+select extensions.ok(
+  not has_table_privilege('authenticated','public.reports','INSERT'),
+  'Users cannot insert reports outside the validated reporting RPC'
+);
+select extensions.ok(
+  not has_table_privilege('authenticated','public.reports','UPDATE'),
+  'Users cannot alter report status or moderation notes directly'
+);
+select extensions.ok(
+  has_function_privilege('authenticated','public.submit_marketplace_report(text,uuid,text,text)','EXECUTE'),
+  'Authenticated users can submit reports through the validated RPC'
+);
+select extensions.ok(
+  not has_function_privilege('anon','public.submit_marketplace_report(text,uuid,text,text)','EXECUTE'),
+  'Anonymous users cannot submit marketplace reports'
+);
+
+create temporary table report_test_ids(report_id uuid);
+select set_config('request.jwt.claim.role','authenticated',true);
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000012',true);
+insert into report_test_ids
+select public.submit_marketplace_report(
+  'LISTING',
+  '00000000-0000-4000-8000-000000000090',
+  'SUSPECTED_SCAM',
+  'Seller is requesting payment outside the platform.'
+);
+select extensions.is(
+  (select r.status from public.reports r join report_test_ids t on t.report_id=r.id),
+  'OPEN',
+  'Buyer can submit a report for another seller listing'
+);
+select extensions.throws_ok(
+  $throws$select public.submit_marketplace_report(
+    'USER','00000000-0000-4000-8000-000000000012','HARASSMENT',null
+  )$throws$,
+  'P0001','You cannot report your own account',
+  'Users cannot report themselves'
+);
+select extensions.ok(
+  exists (
+    select 1 from pg_policies
+    where schemaname='public' and tablename='reports'
+      and policyname='Admins read reports' and cmd='SELECT'
+  ),
+  'Only app-metadata administrators receive the report inbox read policy'
+);
+
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"00000000-0000-4000-8000-000000000015","role":"authenticated","app_metadata":{"role":"admin"}}',
+  true
+);
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000015',true);
+select public.admin_review_report(
+  (select report_id from report_test_ids),'REVIEWING',null
+);
+select extensions.is(
+  (select status from public.reports r join report_test_ids t on t.report_id=r.id),
+  'REVIEWING',
+  'Administrator can move a report into review'
+);
+select public.admin_review_report(
+  (select report_id from report_test_ids),
+  'ACTIONED',
+  'Reviewed and action taken under marketplace policy.'
+);
+select extensions.ok(
+  exists (
+    select 1 from public.audit_logs
+    where entity_type='REPORT'
+      and entity_id=(select report_id from report_test_ids)
+      and actor_id='00000000-0000-4000-8000-000000000015'
+      and action='REPORT_ACTIONED'
+  ),
+  'Closing a report writes an administrator audit log'
+);
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"00000000-0000-4000-8000-000000000012","role":"authenticated","app_metadata":{}}',
+  true
+);
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000012',true);
+select extensions.throws_ok(
+  $throws$select public.admin_review_report(
+    (select report_id from report_test_ids),'DISMISSED','Not an administrator'
+  )$throws$,
+  'P0001','Administrator access required',
+  'Ordinary users cannot review or close marketplace reports'
 );
 
 select * from extensions.finish();
