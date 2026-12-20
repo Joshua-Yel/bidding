@@ -4,7 +4,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(135);
+select extensions.plan(137);
 
 -- Isolated users and category for the transaction tests.
 insert into auth.users (
@@ -1279,6 +1279,54 @@ select extensions.ok(
 select extensions.ok(
   position('AUCTION_WON' in pg_get_functiondef('public.settle_auction(uuid)'::regprocedure)) > 0,
   'Auction settlement notifies the winning buyer'
+);
+
+-- A completed timed auction creates a buyer-facing win notification and order.
+insert into public.listings(
+  id,seller_id,category_id,listing_type,status,title,slug,description,condition,
+  quantity,location_city,shipping_details
+) values (
+  '00000000-0000-4000-8000-000000000090',
+  '00000000-0000-4000-8000-000000000011',
+  '00000000-0000-4000-8000-000000000021',
+  'AUCTION','ACTIVE','Winner notification test','winner-notification-test',
+  'A sufficiently detailed description for the winner notification test.',
+  'USED',1,'Quezon City','Test shipping arrangement'
+);
+insert into public.auctions(
+  id,listing_id,status,starting_price_minor,current_price_minor,min_increment_minor,
+  starts_at,ends_at,bid_count,bidder_count
+) values (
+  '00000000-0000-4000-8000-000000000091',
+  '00000000-0000-4000-8000-000000000090',
+  'ACTIVE',10000,15000,1000,now()-interval '2 days',now()-interval '1 minute',1,1
+);
+insert into public.bids(auction_id,bidder_id,amount_minor,idempotency_key)
+values (
+  '00000000-0000-4000-8000-000000000091',
+  '00000000-0000-4000-8000-000000000012',
+  15000,
+  '00000000-0000-4000-8000-000000000092'
+);
+select set_config('request.jwt.claim.role','service_role',true);
+select public.settle_auction('00000000-0000-4000-8000-000000000091');
+select extensions.ok(
+  exists (
+    select 1 from public.notifications
+    where user_id='00000000-0000-4000-8000-000000000012'
+      and type='AUCTION_WON'
+      and metadata->>'auction_id'='00000000-0000-4000-8000-000000000091'
+  ),
+  'Auction settlement sends a winning notification to the buyer'
+);
+select extensions.ok(
+  exists (
+    select 1 from public.orders
+    where auction_id='00000000-0000-4000-8000-000000000091'
+      and buyer_id='00000000-0000-4000-8000-000000000012'
+      and status='PENDING_PAYMENT'
+  ),
+  'Auction winner receives a pending-payment order'
 );
 
 select * from extensions.finish();
