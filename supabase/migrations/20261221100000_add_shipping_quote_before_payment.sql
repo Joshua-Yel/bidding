@@ -22,9 +22,12 @@ as $$
 declare
   v_user uuid := auth.uid();
   v_order public.orders%rowtype;
+  v_settings public.platform_settings%rowtype;
   v_address jsonb;
+  v_payment_due_at timestamptz;
 begin
   if v_user is null then raise exception 'Authentication required'; end if;
+  select * into v_settings from public.platform_settings where id=true;
   if upper(coalesce(p_method,'')) not in ('SHIP','PICKUP') then raise exception 'Choose shipping or pickup'; end if;
   select * into v_order from public.orders where id=p_order_id for update;
   if not found then raise exception 'Order not found'; end if;
@@ -63,11 +66,19 @@ begin
       shipping_minor=0,shipping_quote_minor=null,shipping_quote_status='REQUESTED',
       shipping_quote_note=null,shipping_quoted_at=null,shipping_quote_accepted_at=null,
       payment_due_at=null,updated_at=clock_timestamp() where id=p_order_id;
+    update public.inventory_reservations set expires_at='infinity'::timestamptz
+      where order_id=p_order_id and status='ACTIVE';
   else
+    v_payment_due_at := coalesce(
+      v_order.payment_due_at,
+      clock_timestamp()+make_interval(hours => v_settings.winner_payment_hours)
+    );
     update public.orders set fulfillment_method='PICKUP',shipping_address_snapshot=null,
       shipping_minor=0,shipping_quote_minor=0,shipping_quote_status='NOT_REQUIRED',
       shipping_quote_note=null,shipping_quoted_at=null,shipping_quote_accepted_at=null,
-      updated_at=clock_timestamp() where id=p_order_id;
+      payment_due_at=v_payment_due_at,updated_at=clock_timestamp() where id=p_order_id;
+    update public.inventory_reservations set expires_at=v_payment_due_at
+      where order_id=p_order_id and status='ACTIVE';
   end if;
   return jsonb_build_object('success',true,'fulfillment_method',upper(p_method));
 end;
@@ -130,6 +141,9 @@ begin
     shipping_quote_status='ACCEPTED',shipping_quote_accepted_at=clock_timestamp(),
     payment_due_at=clock_timestamp()+make_interval(hours => v_settings.winner_payment_hours),
     updated_at=clock_timestamp() where id=p_order_id;
+  update public.inventory_reservations
+  set expires_at=(select payment_due_at from public.orders where id=p_order_id)
+  where order_id=p_order_id and status='ACTIVE';
   return jsonb_build_object('success',true,'shipping_minor',v_order.shipping_quote_minor);
 end;
 $$;
