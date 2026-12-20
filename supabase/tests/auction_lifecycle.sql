@@ -4,7 +4,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(129);
+select extensions.plan(131);
 
 -- Isolated users and category for the transaction tests.
 insert into auth.users (
@@ -1087,6 +1087,14 @@ select extensions.is(
 select extensions.ok(
   (select payment_due_at is null from public.orders where id='00000000-0000-4000-8000-000000000061'),
   'Shipping request pauses the payment deadline while the seller prepares a quote'
+);
+select extensions.ok(
+  (select shipping_quote_due_at > now() from public.orders where id='00000000-0000-4000-8000-000000000061'),
+  'Seller receives the configured payment window to submit a shipping quote'
+);
+select extensions.ok(
+  (select r.expires_at=o.shipping_quote_due_at from public.inventory_reservations r join public.orders o on o.id=r.order_id where r.order_id='00000000-0000-4000-8000-000000000061'),
+  'Inventory reservation expires with the seller shipping quote deadline'
 );
 select extensions.ok(
   (select expires_at='infinity'::timestamptz from public.inventory_reservations where order_id='00000000-0000-4000-8000-000000000061'),
