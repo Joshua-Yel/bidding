@@ -22,6 +22,7 @@ type OrderRow = {
   shipping_quote_minor: number | null;
   shipping_quote_status: string;
   shipping_quote_note: string | null;
+  shipping_quote_due_at: string | null;
   fulfillment_method: string | null;
   shipping_address_snapshot: {
     recipient_name?: string;
@@ -158,7 +159,7 @@ export default function SellerOrders() {
     if (!user) throw new Error("Your session could not be verified. Refresh the page or sign in again.");
     const { data, error } = await supabase
       .from("orders")
-      .select("id,status,payment_due_at,auction_id,item_subtotal_minor,shipping_minor,shipping_quote_minor,shipping_quote_status,shipping_quote_note,fulfillment_method,shipping_address_snapshot,shipments(id,carrier,tracking_number,tracking_url,status,seller_note),listings(title),auctions(status)")
+      .select("id,status,payment_due_at,auction_id,item_subtotal_minor,shipping_minor,shipping_quote_minor,shipping_quote_status,shipping_quote_note,shipping_quote_due_at,fulfillment_method,shipping_address_snapshot,shipments(id,carrier,tracking_number,tracking_url,status,seller_note),listings(title),auctions(status)")
       .eq("seller_id", user.id)
       .order("created_at", { ascending: false });
     if (error) throw error;
@@ -232,12 +233,12 @@ export default function SellerOrders() {
                 {address && (
                   <span>Ship to: {address.recipient_name} · {address.phone} · {[address.address_line_1, address.address_line_2, address.barangay, address.city, address.province, address.postal_code].filter(Boolean).join(", ")}</span>
                 )}
-                {row.status === "PAID" && !row.fulfillment_method && <span>Waiting for the buyer to choose shipping or pickup.</span>}
+                {row.status === "PENDING_PAYMENT" && !row.fulfillment_method && <span>Buyer is choosing shipping or pickup. No action is needed yet.</span>}{row.status === "PAID" && !row.fulfillment_method && <span>Waiting for the buyer to choose shipping or pickup before you prepare the order.</span>}
                 {row.status === "PENDING_PAYMENT" && row.fulfillment_method === "SHIP" && (
                   <>
-                    <span>Buyer requested shipping. Item subtotal: ₱{(row.item_subtotal_minor / 100).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}.</span>
+                    <span>Buyer requested shipping. Step 2: send a delivery quote before the buyer can pay. Item subtotal: ₱{(row.item_subtotal_minor / 100).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}.</span>{row.shipping_quote_due_at && <span>Quote deadline: {new Date(row.shipping_quote_due_at).toLocaleString("en-PH")}</span>}
                     {row.shipping_quote_status === "ACCEPTED" ? (
-                      <span>Buyer accepted shipping fee: ₱{(row.shipping_minor / 100).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}. Awaiting payment.</span>
+                      <span>Buyer accepted the ₱{(row.shipping_minor / 100).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} shipping fee. The order is now waiting for payment.</span>
                     ) : <ShippingQuoteEditor row={row} onRefresh={refresh} />}
                   </>
                 )}
