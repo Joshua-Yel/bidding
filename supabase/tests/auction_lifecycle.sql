@@ -4,7 +4,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(122);
+select extensions.plan(126);
 
 -- Isolated users and category for the transaction tests.
 insert into auth.users (
@@ -1081,6 +1081,10 @@ select extensions.is(
   'REQUESTED',
   'Shipping selection requests a seller quote before payment'
 );
+select extensions.ok(
+  (select payment_due_at is null from public.orders where id='00000000-0000-4000-8000-000000000061'),
+  'Shipping request pauses the payment deadline while the seller prepares a quote'
+);
 select extensions.throws_ok(
   $throws$select public.seller_submit_shipping_quote('00000000-0000-4000-8000-000000000061',1250,'Test quote')$throws$,
   'P0001','Only the seller can quote shipping',
@@ -1116,6 +1120,18 @@ select extensions.is(
   (select shipping_quote_status from public.orders where id='00000000-0000-4000-8000-000000000061'),
   'ACCEPTED',
   'Accepted quote is locked for payment'
+);
+select extensions.ok(
+  (select payment_due_at > now() from public.orders where id='00000000-0000-4000-8000-000000000061'),
+  'Accepting the quote starts a fresh configured payment window'
+);
+select extensions.ok(
+  not has_function_privilege('anon','public.seller_submit_shipping_quote(uuid,bigint,text)','EXECUTE'),
+  'Anonymous users cannot submit shipping quotes'
+);
+select extensions.ok(
+  not has_function_privilege('anon','public.buyer_accept_shipping_quote(uuid)','EXECUTE'),
+  'Anonymous users cannot accept shipping quotes'
 );
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000011',true);
 select extensions.throws_ok(
