@@ -903,11 +903,11 @@ insert into public.orders(
 );
 
 select extensions.throws_ok(
-  $select public.buyer_set_order_fulfillment(
+  $throws$select public.buyer_set_order_fulfillment(
     '00000000-0000-4000-8000-000000000058',
     'SHIP',
     '{"recipient_name":"Test Buyer","phone":"09170000000","address_line_1":"1 Test Street","city":"Quezon City","province":"Metro Manila"}'::jsonb
-  )$,
+  )$throws$,
   'P0001',
   'Only the buyer can choose fulfillment',
   'Seller cannot set the buyer fulfillment choice'
