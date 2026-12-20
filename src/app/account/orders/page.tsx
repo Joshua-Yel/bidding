@@ -156,7 +156,7 @@ export default function MyOrders() {
       }
       const { data, error } = await supabase
         .from("orders")
-        .select("id,buyer_id,seller_id,status,item_subtotal_minor,shipping_minor,shipping_quote_minor,shipping_quote_status,shipping_quote_note,currency,created_at,payment_due_at,fulfillment_method,shipping_address_snapshot,shipments(id,carrier,tracking_number,tracking_url,status,shipped_at,delivered_at,seller_note),listings(title,slug)")
+        .select("id,buyer_id,seller_id,status,item_subtotal_minor,shipping_minor,shipping_quote_minor,shipping_quote_status,shipping_quote_note,shipping_quote_due_at,currency,created_at,payment_due_at,fulfillment_method,shipping_address_snapshot,shipments(id,carrier,tracking_number,tracking_url,status,shipped_at,delivered_at,seller_note),listings(title,slug)")
         .or(`buyer_id.eq.${user.id},seller_id.eq.${user.id}`)
         .order("created_at", { ascending: false });
       if (!live) return;
