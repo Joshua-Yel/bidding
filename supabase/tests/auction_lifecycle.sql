@@ -4,7 +4,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(79);
+select extensions.plan(80);
 
 -- Isolated users and category for the transaction tests.
 insert into auth.users (
