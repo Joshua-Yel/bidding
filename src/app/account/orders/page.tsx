@@ -262,7 +262,7 @@ export default function MyOrders() {
                   </div>
                 )}
                 {row.buyer_id === currentUserId && row.status === "PENDING_PAYMENT" && !row.fulfillment_method && (
-                  <div className="resolution-actions"><strong>Step 1 · Choose shipping or pickup</strong><span>For shipping, enter your address so the seller can quote delivery. Pickup skips the quote.</span><FulfillmentForm row={row} /></div>
+                  <div className="mb-4"><strong className="text-sm font-bold text-slate-900">Step 1 · Choose shipping or pickup</strong><p className="mt-1 text-sm text-slate-500">For shipping, enter your address so the seller can quote delivery. Pickup skips the quote.</p><FulfillmentForm row={row} /></div>
                 )}
                 {row.fulfillment_method && (
                   <div className="resolution-actions">
