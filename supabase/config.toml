@@ -17,3 +17,6 @@ port = 54323
 
 [functions.process-auctions]
 verify_jwt = false
+
+[functions.xendit-payments]
+verify_jwt = false
