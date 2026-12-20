@@ -989,6 +989,7 @@ insert into public.listings(
 ) values (
   '00000000-0000-4000-8000-000000000059',
   '00000000-0000-4000-8000-000000000011',
+  '00000000-0000-4000-8000-000000000021',
   'FIXED_PRICE', 'SOLD', 'Pickup fulfillment test', 'pickup-fulfillment-test',
   'A sufficiently detailed description for the pickup fulfillment test.',
   'NEW', 0, 'Quezon City', 'Pickup by arrangement', 8000
@@ -1025,6 +1026,24 @@ select extensions.is(
   (select status::text from public.orders where id='00000000-0000-4000-8000-000000000060'),
   'SHIPPED',
   'Seller can mark a pickup order ready for collection'
+);
+
+
+select extensions.ok(
+  not has_table_privilege('anon', 'public.shipments', 'SELECT'),
+  'Anonymous users cannot read shipment records'
+);
+select extensions.ok(
+  not has_table_privilege('authenticated', 'public.shipments', 'INSERT'),
+  'Authenticated users cannot insert shipment records directly'
+);
+select extensions.ok(
+  not has_function_privilege('anon', 'public.buyer_set_order_fulfillment(uuid,text,jsonb)', 'EXECUTE'),
+  'Anonymous users cannot set order fulfillment'
+);
+select extensions.ok(
+  not has_function_privilege('anon', 'public.seller_start_order_fulfillment(uuid,text,text,text,text)', 'EXECUTE'),
+  'Anonymous users cannot start seller fulfillment'
 );
 
 select * from extensions.finish();
