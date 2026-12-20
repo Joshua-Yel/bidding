@@ -191,3 +191,18 @@ for each row execute function public.notify_marketplace_event();
 drop trigger if exists notify_new_message on public.messages;
 create trigger notify_new_message after insert on public.messages
 for each row execute function public.notify_marketplace_event();
+
+-- Enable scoped Realtime delivery for the authenticated inbox and header badge.
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+     and not exists (
+       select 1 from pg_publication_tables
+       where pubname = 'supabase_realtime'
+         and schemaname = 'public'
+         and tablename = 'notifications'
+     ) then
+    alter publication supabase_realtime add table public.notifications;
+  end if;
+end;
+$$;
