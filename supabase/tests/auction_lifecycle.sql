@@ -4,7 +4,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(111);
+select extensions.plan(132);
 
 -- Isolated users and category for the transaction tests.
 insert into auth.users (
@@ -899,7 +899,7 @@ insert into public.orders(
   '00000000-0000-4000-8000-000000000057',
   '00000000-0000-4000-8000-000000000012',
   '00000000-0000-4000-8000-000000000011',
-  'PAID', 15000
+  'PENDING_PAYMENT', 15000
 );
 
 select extensions.throws_ok(
@@ -929,6 +929,7 @@ select extensions.is(
   'Test Buyer',
   'Buyer delivery details are snapshotted on the order'
 );
+update public.orders set status='PAID' where id='00000000-0000-4000-8000-000000000058';
 
 select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000011', true);
 select public.seller_start_order_fulfillment(
@@ -1001,7 +1002,7 @@ insert into public.orders(
   '00000000-0000-4000-8000-000000000059',
   '00000000-0000-4000-8000-000000000012',
   '00000000-0000-4000-8000-000000000011',
-  'PAID', 8000
+  'PENDING_PAYMENT', 8000
 );
 select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000012', true);
 select public.buyer_set_order_fulfillment(
@@ -1012,6 +1013,7 @@ select extensions.is(
   'PICKUP',
   'Buyer can choose pickup without entering a delivery address'
 );
+update public.orders set status='PAID' where id='00000000-0000-4000-8000-000000000060';
 select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000011', true);
 select public.seller_start_order_fulfillment(
   '00000000-0000-4000-8000-000000000060', null, null, null, 'Pickup at seller location by appointment'
@@ -1044,6 +1046,220 @@ select extensions.ok(
 select extensions.ok(
   not has_function_privilege('anon', 'public.seller_start_order_fulfillment(uuid,text,text,text,text)', 'EXECUTE'),
   'Anonymous users cannot start seller fulfillment'
+);
+
+
+-- Shipping is quoted and accepted before the buyer can pay.
+insert into public.listings(
+  id,seller_id,category_id,listing_type,status,title,slug,description,condition,
+  quantity,location_city,shipping_details,fixed_price_minor
+) values (
+  '00000000-0000-4000-8000-000000000061',
+  '00000000-0000-4000-8000-000000000011',
+  '00000000-0000-4000-8000-000000000021',
+  'FIXED_PRICE','SOLD','Shipping quote test item','shipping-quote-test-item',
+  'A sufficiently detailed description for the shipping quote test fixture.',
+  'NEW',0,'Quezon City','Seller quotes delivery',12000
+);
+insert into public.orders(
+  id,listing_id,buyer_id,seller_id,status,item_subtotal_minor,payment_due_at
+) values (
+  '00000000-0000-4000-8000-000000000061',
+  '00000000-0000-4000-8000-000000000061',
+  '00000000-0000-4000-8000-000000000012',
+  '00000000-0000-4000-8000-000000000011',
+  'PENDING_PAYMENT',12000,now()+interval '1 day'
+);
+insert into public.inventory_reservations(listing_id,buyer_id,order_id,quantity,expires_at)
+select listing_id,buyer_id,id,1,payment_due_at
+from public.orders where id='00000000-0000-4000-8000-000000000061';
+
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000012',true);
+select public.buyer_set_order_fulfillment(
+  '00000000-0000-4000-8000-000000000061','SHIP',
+  '{"recipient_name":"Quote Buyer","phone":"09170000000","address_line_1":"1 Test Street","city":"Quezon City","province":"Metro Manila"}'::jsonb
+);
+select extensions.is(
+  (select shipping_quote_status from public.orders where id='00000000-0000-4000-8000-000000000061'),
+  'REQUESTED',
+  'Shipping selection requests a seller quote before payment'
+);
+select extensions.ok(
+  (select payment_due_at is null from public.orders where id='00000000-0000-4000-8000-000000000061'),
+  'Shipping request pauses the payment deadline while the seller prepares a quote'
+);
+select extensions.ok(
+  (select shipping_quote_due_at > now() from public.orders where id='00000000-0000-4000-8000-000000000061'),
+  'Seller receives the configured payment window to submit a shipping quote'
+);
+select extensions.ok(
+  (select r.expires_at=o.shipping_quote_due_at from public.inventory_reservations r join public.orders o on o.id=r.order_id where r.order_id='00000000-0000-4000-8000-000000000061'),
+  'Inventory reservation expires with the seller shipping quote deadline'
+);
+select extensions.ok(
+  (select expires_at > clock_timestamp()
+   from public.inventory_reservations
+   where order_id='00000000-0000-4000-8000-000000000061'),
+  'Inventory remains reserved until the finite seller shipping quote deadline'
+);
+select extensions.throws_ok(
+  $throws$select public.seller_submit_shipping_quote('00000000-0000-4000-8000-000000000061',1250,'Test quote')$throws$,
+  'P0001','Only the seller can quote shipping',
+  'Buyer cannot submit a seller shipping quote'
+);
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000011',true);
+select public.seller_submit_shipping_quote(
+  '00000000-0000-4000-8000-000000000061',1250,'Courier delivery estimate'
+);
+select extensions.is(
+  (select shipping_quote_status from public.orders where id='00000000-0000-4000-8000-000000000061'),
+  'QUOTED',
+  'Seller quote is saved and awaits buyer acceptance'
+);
+select extensions.is(
+  (select shipping_minor from public.orders where id='00000000-0000-4000-8000-000000000061'),
+  0::bigint,
+  'Quoted shipping is not added to the payable total before acceptance'
+);
+select extensions.throws_ok(
+  $throws$select public.buyer_accept_shipping_quote('00000000-0000-4000-8000-000000000061')$throws$,
+  'P0001','Only the buyer can accept this quote',
+  'Seller cannot accept the buyer shipping quote'
+);
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000012',true);
+select public.buyer_accept_shipping_quote('00000000-0000-4000-8000-000000000061');
+select extensions.is(
+  (select shipping_minor from public.orders where id='00000000-0000-4000-8000-000000000061'),
+  1250::bigint,
+  'Accepted shipping quote becomes the order shipping amount'
+);
+select extensions.is(
+  (select shipping_quote_status from public.orders where id='00000000-0000-4000-8000-000000000061'),
+  'ACCEPTED',
+  'Accepted quote is locked for payment'
+);
+select extensions.ok(
+  (select payment_due_at > now() from public.orders where id='00000000-0000-4000-8000-000000000061'),
+  'Accepting the quote starts a fresh configured payment window'
+);
+select extensions.ok(
+  (select r.expires_at=o.payment_due_at from public.inventory_reservations r join public.orders o on o.id=r.order_id where r.order_id='00000000-0000-4000-8000-000000000061'),
+  'Inventory reservation expiry follows the renewed payment deadline'
+);
+select extensions.ok(
+  not has_function_privilege('anon','public.seller_submit_shipping_quote(uuid,bigint,text)','EXECUTE'),
+  'Anonymous users cannot submit shipping quotes'
+);
+select extensions.ok(
+  not has_function_privilege('anon','public.buyer_accept_shipping_quote(uuid)','EXECUTE'),
+  'Anonymous users cannot accept shipping quotes'
+);
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000011',true);
+select extensions.throws_ok(
+  $throws$select public.seller_submit_shipping_quote('00000000-0000-4000-8000-000000000061',1500,'Changed quote')$throws$,
+  'P0001','Shipping quote can no longer be changed',
+  'Seller cannot change an accepted shipping quote'
+);
+
+select set_config('request.jwt.claim.role','service_role',true);
+insert into public.payments(order_id,provider,status,amount_minor,currency,provider_reference)
+values (
+  '00000000-0000-4000-8000-000000000061',
+  'XENDIT','PENDING',13250,'PHP','test-active-session-61'
+);
+select set_config('request.jwt.claim.role','authenticated',true);
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000012',true);
+select extensions.throws_ok(
+  $throws$select public.buyer_set_order_fulfillment(
+    '00000000-0000-4000-8000-000000000061','PICKUP',null
+  )$throws$,
+  'P0001',
+  'An active checkout session exists. Complete it or wait for it to expire before changing fulfillment',
+  'Buyer cannot change fulfillment while an Xendit checkout session is active'
+);
+
+insert into public.listings(
+  id,seller_id,category_id,listing_type,status,title,slug,description,condition,
+  quantity,location_city,shipping_details,fixed_price_minor
+) values (
+  '00000000-0000-4000-8000-000000000062',
+  '00000000-0000-4000-8000-000000000011',
+  '00000000-0000-4000-8000-000000000021',
+  'FIXED_PRICE','SOLD','Pickup before payment test','pickup-before-payment-test',
+  'A sufficiently detailed description for the pickup before payment test.',
+  'NEW',0,'Quezon City','Pickup available',8000
+);
+insert into public.orders(
+  id,listing_id,buyer_id,seller_id,status,item_subtotal_minor,payment_due_at
+) values (
+  '00000000-0000-4000-8000-000000000062',
+  '00000000-0000-4000-8000-000000000062',
+  '00000000-0000-4000-8000-000000000012',
+  '00000000-0000-4000-8000-000000000011',
+  'PENDING_PAYMENT',8000,now()+interval '1 day'
+);
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000012',true);
+select public.buyer_set_order_fulfillment(
+  '00000000-0000-4000-8000-000000000062','PICKUP',null
+);
+select extensions.is(
+  (select shipping_minor from public.orders where id='00000000-0000-4000-8000-000000000062'),
+  0::bigint,
+  'Pickup selected before payment has no shipping fee'
+);
+select extensions.is(
+  (select shipping_quote_status from public.orders where id='00000000-0000-4000-8000-000000000062'),
+  'NOT_REQUIRED',
+  'Pickup does not require a shipping quote'
+);
+
+
+-- A shipping quote pauses the auction winner's payment deadline. The seller
+-- must not invoke a non-payment resolution while that deadline is suspended.
+insert into public.listings(
+  id,seller_id,category_id,listing_type,status,title,slug,description,condition,
+  quantity,location_city,shipping_details
+) values (
+  '00000000-0000-4000-8000-000000000063',
+  '00000000-0000-4000-8000-000000000011',
+  '00000000-0000-4000-8000-000000000021',
+  'AUCTION','ENDED','Pending shipping quote auction','pending-shipping-quote-auction',
+  'A sufficiently detailed description for the pending shipping quote auction.',
+  'USED',1,'Quezon City','Seller will quote shipping'
+);
+insert into public.auctions(
+  id,listing_id,status,starting_price_minor,current_price_minor,min_increment_minor,
+  starts_at,ends_at,winner_id
+) values (
+  '00000000-0000-4000-8000-000000000063',
+  '00000000-0000-4000-8000-000000000063',
+  'AWAITING_PAYMENT',10000,12000,1000,
+  now()-interval '2 days',now()-interval '1 day',
+  '00000000-0000-4000-8000-000000000012'
+);
+insert into public.orders(
+  id,listing_id,auction_id,buyer_id,seller_id,item_subtotal_minor,payment_due_at
+) values (
+  '00000000-0000-4000-8000-000000000063',
+  '00000000-0000-4000-8000-000000000063',
+  '00000000-0000-4000-8000-000000000063',
+  '00000000-0000-4000-8000-000000000012',
+  '00000000-0000-4000-8000-000000000011',
+  12000,null
+);
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000011',true);
+select extensions.throws_ok(
+  $throws$select public.select_nonpayment_resolution('00000000-0000-4000-8000-000000000063','RELIST')$throws$,
+  'P0001','Winner payment deadline has not passed',
+  'Seller cannot resolve an auction while its shipping quote pauses the payment deadline'
+);
+
+update public.orders set status='PAYMENT_EXPIRED' where id='00000000-0000-4000-8000-000000000063';
+select public.select_nonpayment_resolution('00000000-0000-4000-8000-000000000063','RELIST');
+select extensions.is(
+  (select status from public.auctions where id='00000000-0000-4000-8000-000000000063'),
+  'NO_SALE',
+  'Seller can resolve an auction after the worker has already expired its payment order'
 );
 
 select * from extensions.finish();
