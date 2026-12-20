@@ -4,7 +4,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(153);
+select extensions.plan(155);
 
 -- Isolated users and category for the transaction tests.
 insert into auth.users (
@@ -1421,6 +1421,13 @@ select extensions.is(
 );
 select extensions.throws_ok(
   $throws$select public.submit_marketplace_report(
+    'LISTING','00000000-0000-4000-8000-000000000090','SUSPECTED_SCAM','duplicate report'
+  )$throws$,
+  'P0001','You already have an open report for this item',
+  'A reporter cannot create duplicate open reports for the same target'
+);
+select extensions.throws_ok(
+  $throws$select public.submit_marketplace_report(
     'USER','00000000-0000-4000-8000-000000000012','HARASSMENT',null
   )$throws$,
   'P0001','You cannot report your own account',
@@ -1441,6 +1448,13 @@ select set_config(
   true
 );
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000015',true);
+select extensions.throws_ok(
+  $throws$select public.admin_review_report(
+    (select report_id from report_test_ids),'ACTIONED',null
+  )$throws$,
+  'P0001','Add a resolution note before closing this report',
+  'Administrator must record a resolution note before closing a report'
+);
 select public.admin_review_report(
   (select report_id from report_test_ids),'REVIEWING',null
 );
