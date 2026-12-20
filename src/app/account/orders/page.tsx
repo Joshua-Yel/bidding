@@ -36,6 +36,7 @@ type OrderRow = {
   shipping_quote_minor: number | null;
   shipping_quote_status: string;
   shipping_quote_note: string | null;
+  shipping_quote_due_at: string | null;
   currency: string;
   created_at: string;
   payment_due_at: string | null;
@@ -130,7 +131,7 @@ export default function MyOrders() {
     setCurrentUserId(user.id);
     const { data, error } = await supabase
       .from("orders")
-      .select("id,buyer_id,seller_id,status,item_subtotal_minor,shipping_minor,shipping_quote_minor,shipping_quote_status,shipping_quote_note,currency,created_at,payment_due_at,fulfillment_method,shipping_address_snapshot,shipments(id,carrier,tracking_number,tracking_url,status,shipped_at,delivered_at,seller_note),listings(title,slug)")
+      .select("id,buyer_id,seller_id,status,item_subtotal_minor,shipping_minor,shipping_quote_minor,shipping_quote_status,shipping_quote_note,shipping_quote_due_at,currency,created_at,payment_due_at,fulfillment_method,shipping_address_snapshot,shipments(id,carrier,tracking_number,tracking_url,status,shipped_at,delivered_at,seller_note),listings(title,slug)")
       .or(`buyer_id.eq.${user.id},seller_id.eq.${user.id}`)
       .order("created_at", { ascending: false });
     if (error) throw error;
@@ -155,7 +156,7 @@ export default function MyOrders() {
       }
       const { data, error } = await supabase
         .from("orders")
-        .select("id,buyer_id,seller_id,status,item_subtotal_minor,shipping_minor,shipping_quote_minor,shipping_quote_status,shipping_quote_note,currency,created_at,payment_due_at,fulfillment_method,shipping_address_snapshot,shipments(id,carrier,tracking_number,tracking_url,status,shipped_at,delivered_at,seller_note),listings(title,slug)")
+        .select("id,buyer_id,seller_id,status,item_subtotal_minor,shipping_minor,shipping_quote_minor,shipping_quote_status,shipping_quote_note,shipping_quote_due_at,currency,created_at,payment_due_at,fulfillment_method,shipping_address_snapshot,shipments(id,carrier,tracking_number,tracking_url,status,shipped_at,delivered_at,seller_note),listings(title,slug)")
         .or(`buyer_id.eq.${user.id},seller_id.eq.${user.id}`)
         .order("created_at", { ascending: false });
       if (!live) return;
@@ -238,30 +239,30 @@ export default function MyOrders() {
                 {row.buyer_id === currentUserId && row.status === "PENDING_PAYMENT" && row.fulfillment_method === "SHIP" && (
                   <div className="resolution-actions">
                     <strong>Shipping quote</strong>
-                    {row.shipping_quote_status === "REQUESTED" && <span>Waiting for the seller to quote delivery. Payment is not available yet.</span>}
+                    {row.shipping_quote_status === "REQUESTED" && <><span>Step 2 of 3 · Waiting for the seller’s delivery quote. Payment is paused until you accept the quote.</span>{row.shipping_quote_due_at && <span>Seller quote deadline: {new Date(row.shipping_quote_due_at).toLocaleString("en-PH")}</span>}</> }
                     {row.shipping_quote_status === "QUOTED" && row.shipping_quote_minor !== null && (
                       <>
-                        <span>Seller’s shipping quote: ₱{(row.shipping_quote_minor / 100).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                        <span>Step 2 of 3 · Seller’s shipping quote: ₱{(row.shipping_quote_minor / 100).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                         {row.shipping_quote_note && <span>Seller note: {row.shipping_quote_note}</span>}
                         <button onClick={() => acceptShippingQuote(row.id)} disabled={busyOrder === row.id}>{busyOrder === row.id ? "Accepting…" : "Accept shipping quote"}</button>
                       </>
                     )}
-                    {row.shipping_quote_status === "ACCEPTED" && <span>Shipping quote accepted.</span>}
+                    {row.shipping_quote_status === "ACCEPTED" && <span>Step 3 of 3 · Shipping quote accepted. You can now complete payment.</span>}
                   </div>
                 )}
                 {row.buyer_id === currentUserId && row.status === "PENDING_PAYMENT" && row.fulfillment_method === "PICKUP" && (
-                  <div className="resolution-actions"><span>Pickup selected. No shipping fee will be charged.</span></div>
+                  <div className="resolution-actions"><strong>Step 1 of 2 · Pickup selected</strong><span>No shipping fee or seller quote is required. Continue to payment below.</span></div>
                 )}
                 {row.buyer_id === currentUserId && row.status === "PENDING_PAYMENT" && row.fulfillment_method && (row.fulfillment_method === "PICKUP" || row.shipping_quote_status === "ACCEPTED") && (
                   <div className="resolution-actions">
-                    <span>Complete payment to proceed. Total: ₱{((row.item_subtotal_minor + row.shipping_minor) / 100).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                    <span>{row.fulfillment_method === "PICKUP" ? "Step 2 of 2" : "Step 3 of 3"} · Complete payment. Total: ₱{((row.item_subtotal_minor + row.shipping_minor) / 100).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                     {(!row.payment_due_at || new Date(row.payment_due_at).getTime() > Date.now()) && (
                       <button onClick={() => pay(row.id)} disabled={busyOrder === row.id}>{busyOrder === row.id ? "Preparing checkout…" : "Pay with Xendit"}</button>
                     )}
                   </div>
                 )}
-                {row.buyer_id === currentUserId && row.status === "PENDING_PAYMENT" && (
-                  <FulfillmentForm row={row} />
+                {row.buyer_id === currentUserId && row.status === "PENDING_PAYMENT" && !row.fulfillment_method && (
+                  <div className="mb-4"><strong className="text-sm font-bold text-slate-900">Step 1 · Choose shipping or pickup</strong><p className="mt-1 text-sm text-slate-500">For shipping, enter your address so the seller can quote delivery. Pickup skips the quote.</p><FulfillmentForm row={row} /></div>
                 )}
                 {row.fulfillment_method && (
                   <div className="resolution-actions">

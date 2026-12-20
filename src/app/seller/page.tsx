@@ -3,10 +3,11 @@ import Link from "next/link";
 import {useEffect,useMemo,useState} from "react";
 import {createClient} from "@/lib/supabase/client";
 import {Activity,Clock3,Gavel,Package,Plus,Eye,Pencil,MoreHorizontal,Copy,Trash2,XCircle,AlertCircle,ChevronRight} from "lucide-react";
-type Row={id:string;slug:string;title:string;status:string;listing_type:string;created_at:string;fixed_price_minor:number|null;listing_images:{storage_path:string;sort_order:number}[];auctions:{current_price_minor:number;starting_price_minor:number;bid_count:number}[]};
+type Row={id:string;slug:string;title:string;status:string;listing_type:string;created_at:string;fixed_price_minor:number|null;listing_images:{storage_path:string;sort_order:number}[];auctions:{current_price_minor:number;starting_price_minor:number;bid_count:number}|{current_price_minor:number;starting_price_minor:number;bid_count:number}[]|null};
 type Filter="ALL"|"PENDING_REVIEW"|"ACTIVE"|"DRAFT"|"ENDED"|"REJECTED";
 const tabs:{id:Filter;label:string}[]=[{id:"ALL",label:"All"},{id:"PENDING_REVIEW",label:"Pending Review"},{id:"ACTIVE",label:"Active"},{id:"DRAFT",label:"Drafts"},{id:"ENDED",label:"Ended / Sold"},{id:"REJECTED",label:"Rejected"}];
 const peso=(v:number)=>"₱"+(v/100).toLocaleString("en-PH",{maximumFractionDigits:0});
+const auctionFor=(item:Row)=>Array.isArray(item.auctions)?item.auctions[0]:item.auctions;
 const statusText=(s:string)=>s==="PENDING_REVIEW"?"Pending review":s==="ACTIVE"?"Active":s==="DRAFT"?"Draft":s==="REJECTED"?"Rejected":s==="SOLD"?"Sold":s==="ENDED"?"Ended":s.replaceAll("_"," ").toLowerCase();
 const statusStyle=(s:string)=>s==="PENDING_REVIEW"?"bg-amber-50 text-amber-700":s==="ACTIVE"?"bg-emerald-50 text-emerald-700":s==="DRAFT"?"bg-slate-100 text-slate-600":s==="REJECTED"?"bg-rose-50 text-rose-700":"bg-blue-50 text-blue-700";
 
@@ -21,12 +22,12 @@ export default function SellerHome(){
   ]);
   if(listings.error)setMessage(listings.error.message);setItems((listings.data??[]) as unknown as Row[]);setOrders(shipments.count??0);setLoading(false);
  }
- useEffect(()=>{void load();},[]);
+ useEffect(()=>{let active=true;const supabase=createClient();void load();const channel=supabase.channel("seller-auction-dashboard").on("postgres_changes",{event:"UPDATE",schema:"public",table:"auctions"},()=>{if(active)void load();}).subscribe();return()=>{active=false;void supabase.removeChannel(channel);};},[]);
  const filtered=useMemo(()=>items.filter(x=>filter==="ALL"||(filter==="ENDED"?["ENDED","SOLD","UNSOLD"].includes(x.status):x.status===filter)),[items,filter]);
  const stats=[
   {label:"Active auctions",value:items.filter(x=>x.status==="ACTIVE"&&x.listing_type!=="FIXED_PRICE").length,icon:Activity,color:"text-emerald-600",bg:"bg-emerald-50"},
   {label:"Pending review",value:items.filter(x=>x.status==="PENDING_REVIEW").length,icon:Clock3,color:"text-amber-600",bg:"bg-amber-50"},
-  {label:"Total bids",value:items.reduce((n,x)=>n+(x.auctions?.[0]?.bid_count??0),0),icon:Gavel,color:"text-blue-600",bg:"bg-blue-50"},
+  {label:"Total bids",value:items.reduce((n,x)=>n+(auctionFor(x)?.bid_count??0),0),icon:Gavel,color:"text-blue-600",bg:"bg-blue-50"},
   {label:"Orders to ship",value:orders,icon:Package,color:"text-violet-600",bg:"bg-violet-50"}
  ];
  async function action(item:Row,kind:"withdraw"|"delete"|"duplicate"){
@@ -45,7 +46,7 @@ export default function SellerHome(){
   <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
    {loading?<div className="p-12 text-center text-sm text-slate-500">Loading your seller workspace…</div>:filtered.length===0?<div className="px-6 py-14 text-center"><div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-slate-100 text-slate-500"><Package size={21}/></div><h2 className="mt-4 font-bold text-slate-900">{filter==="ALL"?"No listings yet":"No listings in this status"}</h2><p className="mt-1 text-sm text-slate-500">Create a listing to start selling on Bid.</p><Link href="/seller/listings/new" className="mt-4 inline-flex items-center gap-2 rounded-lg bg-orange-600 px-4 py-2.5 text-sm font-bold text-white">Create a listing<ChevronRight size={15}/></Link></div>:
    <div className="divide-y divide-slate-100">{filtered.map(item=>{
-    const auction=item.auctions?.[0],image=item.listing_images?.slice().sort((a,b)=>a.sort_order-b.sort_order)[0]?.storage_path;
+    const auction=auctionFor(item),image=item.listing_images?.slice().sort((a,b)=>a.sort_order-b.sort_order)[0]?.storage_path;
     const supabase=createClient(),url=image?supabase.storage.from("listing-images").getPublicUrl(image).data.publicUrl:"";
     const amount=item.listing_type==="FIXED_PRICE"?item.fixed_price_minor??0:auction?.current_price_minor??auction?.starting_price_minor??0;
     const detail="/seller/listings/"+item.id;

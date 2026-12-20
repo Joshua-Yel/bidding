@@ -37,7 +37,7 @@ function mapRow(row: Row, client: Awaited<ReturnType<typeof createClient>>): Lis
     bidCount: Number(auction?.bid_count ?? 0),
     startsAt: typeof auction?.starts_at === "string" ? auction.starts_at : undefined,
     endsAt: typeof auction?.ends_at === "string" ? auction.ends_at : undefined,
-    status: auctionType ? (row.status === "SCHEDULED" ? "SCHEDULED" : "ACTIVE") : "FIXED_PRICE",
+    status: auctionType ? (String(auction?.status ?? row.status) as Listing["status"]) : "FIXED_PRICE",
     offerEnabled: row.offer_enabled === true, description: String(row.description ?? ""),
   };
 }
@@ -55,7 +55,7 @@ export async function getListingBySlug(slug: string): Promise<Listing | undefine
   const supabase = await createClient();
   if (supabase) {
     const { data, error } = await supabase.from("listings").select(listingSelect)
-      .eq("slug",slug).in("status",["ACTIVE","SCHEDULED"]).maybeSingle();
+      .eq("slug",slug).in("status",["ACTIVE","SCHEDULED","ENDED","SOLD","UNSOLD"]).maybeSingle();
     if (error) throw new Error(error.message);
     if (data) return mapRow(data as unknown as Row,supabase);
   }

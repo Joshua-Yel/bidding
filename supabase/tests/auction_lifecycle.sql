@@ -4,7 +4,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(132);
+select extensions.plan(141);
 
 -- Isolated users and category for the transaction tests.
 insert into auth.users (
@@ -841,6 +841,26 @@ select extensions.ok(
   exists (
     select 1 from public.notifications
     where user_id='00000000-0000-4000-8000-000000000011'
+      and type='NEW_BID'
+      and metadata->>'auction_id'='00000000-0000-4000-8000-000000000043'
+      and action_url='/seller/listings/00000000-0000-4000-8000-000000000034'
+  ),
+  'Seller new-bid notification opens the seller listing workspace'
+);
+select extensions.ok(
+  exists (
+    select 1 from public.notifications
+    where user_id='00000000-0000-4000-8000-000000000012'
+      and type='OUTBID'
+      and metadata->>'auction_id'='00000000-0000-4000-8000-000000000043'
+      and action_url='/auctions/successor-invitation-test-item'
+  ),
+  'Outbid notification opens the public auction by listing slug'
+);
+select extensions.ok(
+  exists (
+    select 1 from public.notifications
+    where user_id='00000000-0000-4000-8000-000000000011'
       and type='NEW_OFFER'
       and metadata->>'offer_id'='00000000-0000-4000-8000-000000000075'
   ),
@@ -1178,6 +1198,7 @@ select extensions.throws_ok(
   'Buyer cannot change fulfillment while an Xendit checkout session is active'
 );
 
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000011',true);
 insert into public.listings(
   id,seller_id,category_id,listing_type,status,title,slug,description,condition,
   quantity,location_city,shipping_details,fixed_price_minor
@@ -1216,6 +1237,7 @@ select extensions.is(
 
 -- A shipping quote pauses the auction winner's payment deadline. The seller
 -- must not invoke a non-payment resolution while that deadline is suspended.
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000011',true);
 insert into public.listings(
   id,seller_id,category_id,listing_type,status,title,slug,description,condition,
   quantity,location_city,shipping_details
@@ -1260,6 +1282,88 @@ select extensions.is(
   (select status from public.auctions where id='00000000-0000-4000-8000-000000000063'),
   'NO_SALE',
   'Seller can resolve an auction after the worker has already expired its payment order'
+);
+
+select extensions.ok(
+  exists (
+    select 1 from pg_policies
+    where schemaname='public' and tablename='bids'
+      and policyname='Sellers can read bids on their listings'
+      and cmd='SELECT'
+  ),
+  'Sellers can read accepted bids on their own listings'
+);
+select extensions.ok(
+  position('/seller/listings/' in pg_get_functiondef('public.notify_marketplace_event()'::regprocedure)) > 0
+  and position('/auctions/' in pg_get_functiondef('public.notify_marketplace_event()'::regprocedure)) > 0,
+  'Bid notifications use valid seller and buyer listing routes'
+);
+select extensions.ok(
+  position('AUCTION_WON' in pg_get_functiondef('public.settle_auction(uuid)'::regprocedure)) > 0,
+  'Auction settlement notifies the winning buyer'
+);
+
+-- A completed timed auction creates a buyer-facing win notification and order.
+insert into public.listings(
+  id,seller_id,category_id,listing_type,status,title,slug,description,condition,
+  quantity,location_city,shipping_details
+) values (
+  '00000000-0000-4000-8000-000000000090',
+  '00000000-0000-4000-8000-000000000011',
+  '00000000-0000-4000-8000-000000000021',
+  'AUCTION','ACTIVE','Winner notification test','winner-notification-test',
+  'A sufficiently detailed description for the winner notification test.',
+  'USED',1,'Quezon City','Test shipping arrangement'
+);
+insert into public.auctions(
+  id,listing_id,status,starting_price_minor,current_price_minor,min_increment_minor,
+  starts_at,ends_at,bid_count,bidder_count
+) values (
+  '00000000-0000-4000-8000-000000000091',
+  '00000000-0000-4000-8000-000000000090',
+  'ACTIVE',10000,15000,1000,now()-interval '2 days',now()-interval '1 minute',1,1
+);
+insert into public.bids(auction_id,bidder_id,amount_minor,idempotency_key)
+values (
+  '00000000-0000-4000-8000-000000000091',
+  '00000000-0000-4000-8000-000000000012',
+  15000,
+  '00000000-0000-4000-8000-000000000092'
+);
+select set_config('request.jwt.claim.role','service_role',true);
+select public.settle_auction('00000000-0000-4000-8000-000000000091');
+select extensions.ok(
+  exists (
+    select 1 from public.notifications
+    where user_id='00000000-0000-4000-8000-000000000012'
+      and type='AUCTION_WON'
+      and metadata->>'auction_id'='00000000-0000-4000-8000-000000000091'
+  ),
+  'Auction settlement sends a winning notification to the buyer'
+);
+select extensions.ok(
+  exists (
+    select 1 from public.orders
+    where auction_id='00000000-0000-4000-8000-000000000091'
+      and buyer_id='00000000-0000-4000-8000-000000000012'
+      and status='PENDING_PAYMENT'
+  ),
+  'Auction winner receives a pending-payment order'
+);
+
+select extensions.ok(
+  exists (
+    select 1 from pg_publication_tables
+    where pubname='supabase_realtime' and schemaname='public' and tablename='auctions'
+  ),
+  'Auction rows are published for live price and status updates'
+);
+select extensions.ok(
+  exists (
+    select 1 from pg_publication_tables
+    where pubname='supabase_realtime' and schemaname='public' and tablename='bids'
+  ),
+  'Bid rows are published for seller bid activity updates'
 );
 
 select * from extensions.finish();
