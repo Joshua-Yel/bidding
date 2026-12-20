@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search, Menu, X, Gavel, UserRound, Heart, Store, MessageCircle, ChevronDown, LogOut, Package } from "lucide-react";
+import { Search, Menu, X, Gavel, UserRound, Heart, Store, MessageCircle, ChevronDown, LogOut, Package, Bell } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
 type HeaderUser = { id: string; email?: string; name?: string };
@@ -12,29 +12,52 @@ export function SiteHeader() {
   const [open, setOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [user, setUser] = useState<HeaderUser | null>(null);
+  const [unread, setUnread] = useState(0);
   const router = useRouter();
 
   useEffect(() => {
     let alive = true;
-    let subscription: { unsubscribe: () => void } | undefined;
+    let authSubscription: { unsubscribe: () => void } | undefined;
+    let channel: ReturnType<ReturnType<typeof createClient>["channel"]> | undefined;
+    let supabase: ReturnType<typeof createClient> | undefined;
+
+    async function loadUnread(userId: string) {
+      if (!supabase) return;
+      const { count, error } = await supabase.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", userId).is("read_at", null);
+      if (alive && !error) setUnread(count ?? 0);
+    }
+
     try {
-      const supabase = createClient();
+      supabase = createClient();
       supabase.auth.getSession().then(({ data }) => {
         const currentUser = data.session?.user;
-        if (alive) setUser(currentUser ? { id: currentUser.id, email: currentUser.email, name: currentUser.user_metadata?.full_name ?? currentUser.user_metadata?.name } : null);
+        if (!alive) return;
+        setUser(currentUser ? { id: currentUser.id, email: currentUser.email, name: currentUser.user_metadata?.full_name ?? currentUser.user_metadata?.name } : null);
+        if (currentUser) {
+          void loadUnread(currentUser.id);
+          channel = supabase.channel(`notifications-header-${currentUser.id}`)
+            .on("postgres_changes", { event: "*", schema: "public", table: "notifications", filter: `user_id=eq.${currentUser.id}` }, () => void loadUnread(currentUser.id))
+            .subscribe();
+        } else setUnread(0);
       }).catch(() => { if (alive) setUser(null); });
       const result = supabase.auth.onAuthStateChange((_event, session) => {
-        if (alive) setUser(session?.user ? { id: session.user.id, email: session.user.email, name: session.user.user_metadata?.full_name ?? session.user.user_metadata?.name } : null);
+        const currentUser = session?.user;
+        if (alive) {
+          setUser(currentUser ? { id: currentUser.id, email: currentUser.email, name: currentUser.user_metadata?.full_name ?? currentUser.user_metadata?.name } : null);
+          if (currentUser) void loadUnread(currentUser.id);
+          else setUnread(0);
+        }
       });
-      subscription = result.data.subscription;
+      authSubscription = result.data.subscription;
     } catch { setUser(null); }
-    return () => { alive = false; subscription?.unsubscribe(); };
+    return () => { alive = false; authSubscription?.unsubscribe(); if (channel && supabase) void supabase.removeChannel(channel); };
   }, []);
 
   async function signOut() {
     const supabase = createClient();
     await supabase.auth.signOut();
     setUser(null);
+    setUnread(0);
     setAccountOpen(false);
     setOpen(false);
     router.replace("/");
@@ -56,6 +79,7 @@ export function SiteHeader() {
       <nav className="header-actions" aria-label="Main navigation">
         <Link href="/watchlist"><Heart size={17}/> <span>Watchlist</span></Link>
         <Link href="/messages"><MessageCircle size={17}/> <span>Messages</span></Link>
+        {user && <Link className="notification-link" href="/notifications" aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}><Bell size={17}/><span>Notifications</span>{unread > 0 && <b className="notification-count">{unread > 99 ? "99+" : unread}</b>}</Link>}
         {user ? <div className="account-menu-wrap">
           <button className="account-menu-trigger" type="button" onClick={() => setAccountOpen(!accountOpen)} aria-expanded={accountOpen}><span className="account-avatar">{initial}</span><span className="account-trigger-label">{displayName}</span><ChevronDown size={14}/></button>
           {accountOpen && <div className="account-dropdown">
@@ -72,6 +96,6 @@ export function SiteHeader() {
       <button className="mobile-menu" onClick={() => setOpen(!open)} aria-label={open ? "Close menu" : "Open menu"}>{open ? <X/> : <Menu/>}</button>
     </div>
     <div className="category-bar"><nav className="page-shell category-nav"><Link href="/browse">Browse all</Link><Link href="/auctions">Auctions</Link><Link href="/auctions?sort=ending">Ending soon</Link><Link href="/browse?type=fixed">Buy now</Link><Link href="/how-it-works">How bidding works</Link></nav></div>
-    {open && <nav className="mobile-drawer"><Link href="/browse" onClick={()=>setOpen(false)}>Browse all</Link><Link href="/auctions" onClick={()=>setOpen(false)}>Auctions</Link><Link href="/watchlist" onClick={()=>setOpen(false)}>Watchlist</Link><Link href="/messages" onClick={()=>setOpen(false)}>Messages</Link><Link href="/sell" onClick={()=>setOpen(false)}>+ Sell an item</Link>{user ? <><Link href="/account" onClick={()=>setOpen(false)}>My account</Link><button type="button" onClick={signOut}>Sign out</button></> : <Link href="/login" onClick={()=>setOpen(false)}>Sign in</Link>}</nav>}
+    {open && <nav className="mobile-drawer"><Link href="/browse" onClick={()=>setOpen(false)}>Browse all</Link><Link href="/auctions" onClick={()=>setOpen(false)}>Auctions</Link><Link href="/watchlist" onClick={()=>setOpen(false)}>Watchlist</Link><Link href="/messages" onClick={()=>setOpen(false)}>Messages</Link>{user && <Link href="/notifications" onClick={()=>setOpen(false)}>Notifications{unread > 0 ? ` (${unread})` : ""}</Link>}<Link href="/sell" onClick={()=>setOpen(false)}>+ Sell an item</Link>{user ? <><Link href="/account" onClick={()=>setOpen(false)}>My account</Link><button type="button" onClick={signOut}>Sign out</button></> : <Link href="/login" onClick={()=>setOpen(false)}>Sign in</Link>}</nav>}
   </header>;
 }
