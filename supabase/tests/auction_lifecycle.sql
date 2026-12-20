@@ -4,7 +4,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(126);
+select extensions.plan(127);
 
 -- Isolated users and category for the transaction tests.
 insert into auth.users (
@@ -1190,6 +1190,47 @@ select extensions.is(
   (select shipping_quote_status from public.orders where id='00000000-0000-4000-8000-000000000062'),
   'NOT_REQUIRED',
   'Pickup does not require a shipping quote'
+);
+
+
+-- A shipping quote pauses the auction winner's payment deadline. The seller
+-- must not invoke a non-payment resolution while that deadline is suspended.
+insert into public.listings(
+  id,seller_id,category_id,listing_type,status,title,slug,description,condition,
+  quantity,location_city,shipping_details
+) values (
+  '00000000-0000-4000-8000-000000000063',
+  '00000000-0000-4000-8000-000000000011',
+  '00000000-0000-4000-8000-000000000021',
+  'AUCTION','ENDED','Pending shipping quote auction','pending-shipping-quote-auction',
+  'A sufficiently detailed description for the pending shipping quote auction.',
+  'USED',1,'Quezon City','Seller will quote shipping'
+);
+insert into public.auctions(
+  id,listing_id,status,starting_price_minor,current_price_minor,min_increment_minor,
+  starts_at,ends_at,winner_id
+) values (
+  '00000000-0000-4000-8000-000000000063',
+  '00000000-0000-4000-8000-000000000063',
+  'AWAITING_PAYMENT',10000,12000,1000,
+  now()-interval '2 days',now()-interval '1 day',
+  '00000000-0000-4000-8000-000000000012'
+);
+insert into public.orders(
+  id,listing_id,auction_id,buyer_id,seller_id,item_subtotal_minor,payment_due_at
+) values (
+  '00000000-0000-4000-8000-000000000063',
+  '00000000-0000-4000-8000-000000000063',
+  '00000000-0000-4000-8000-000000000063',
+  '00000000-0000-4000-8000-000000000012',
+  '00000000-0000-4000-8000-000000000011',
+  12000,null
+);
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000011',true);
+select extensions.throws_ok(
+  $throws$select public.select_nonpayment_resolution('00000000-0000-4000-8000-000000000063','RELIST')$throws$,
+  'P0001','Winner payment deadline has not passed',
+  'Seller cannot resolve an auction while its shipping quote pauses the payment deadline'
 );
 
 select * from extensions.finish();
