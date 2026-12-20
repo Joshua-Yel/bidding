@@ -7,14 +7,14 @@ import { BidPanel } from "@/components/bid-panel";
 
 type LiveStatus = "ACTIVE"|"SCHEDULED"|"AWAITING_PAYMENT"|"PAYMENT_COMPLETED"|"FULFILLMENT"|"COMPLETED"|"RESOLUTION_REQUIRED"|"NO_SALE"|"CANCELLED";
 
-function AuctionCountdown({target}:{target?:string}) {
+function AuctionCountdown({target,scheduled=false}:{target?:string;scheduled?:boolean}) {
  const [now,setNow]=useState(Date.now());
  useEffect(()=>{const timer=window.setInterval(()=>setNow(Date.now()),1000);return()=>window.clearInterval(timer);},[]);
  const remaining=target?Math.max(0,new Date(target).getTime()-now):0;
  const hours=Math.floor(remaining/3600000);
  const minutes=Math.floor((remaining%3600000)/60000);
  const seconds=Math.floor((remaining%60000)/1000);
- return <span><Clock3 size={13} style={{display:"inline"}}/> {!now?"Checking time…":remaining?hours>0?`${hours}h ${minutes}m left`:`${minutes}m ${seconds}s left`:"Auction ended"}</span>;
+ return <span><Clock3 size={13} style={{display:"inline"}}/> {!now?"Checking time…":remaining?hours>0?`${hours}h ${minutes}m left`:`${minutes}m ${seconds}s left`:scheduled?"Starting shortly":"Auction ended"}</span>;
 }
 
 const statusMessages:Record<Exclude<LiveStatus,"ACTIVE"|"SCHEDULED">,{title:string;detail:string}>={
@@ -33,5 +33,5 @@ export function AuctionLivePanel({auctionId,currentPrice,bidCount,startsAt,endsA
  useEffect(()=>{const timer=window.setInterval(()=>setNow(Date.now()),1000);return()=>window.clearInterval(timer);},[]);
  const target=currentStatus==="SCHEDULED"?startsAt:end;
  const hasEnded=currentStatus==="ACTIVE"&&!!end&&new Date(end).getTime()<=now;
- return <div className="price-panel"><small>{currentStatus==="SCHEDULED"?"Starting bid":"Current bid"}</small><strong>{peso(price)}</strong><div className="detail-meta"><span><Gavel size={13} style={{display:"inline"}}/> {bids} bids</span>{(currentStatus==="ACTIVE"||currentStatus==="SCHEDULED")&&<AuctionCountdown target={target}/>}</div>{currentStatus==="ACTIVE"||currentStatus==="SCHEDULED"?(hasEnded?<div className="notice" role="status"><strong>Auction ended — confirming winner</strong><p>Bidding is closed. We are processing the final result. Check My Bids and Orders for the outcome.</p></div>:<BidPanel listingId={auctionId} currentPrice={price} minIncrement={minIncrement} buyNowPrice={buyNowPrice} isDemo={isDemo} isScheduled={currentStatus==="SCHEDULED"} isAuthenticated={isAuthenticated}/>):<div className="notice" role="status"><strong>{statusMessages[currentStatus].title}</strong><p>{statusMessages[currentStatus].detail}</p></div>}</div>;
+ return <div className="price-panel"><small>{currentStatus==="SCHEDULED"?"Starting bid":"Current bid"}</small><strong>{peso(price)}</strong><div className="detail-meta"><span><Gavel size={13} style={{display:"inline"}}/> {bids} bids</span>{(currentStatus==="ACTIVE"||currentStatus==="SCHEDULED")&&<AuctionCountdown target={target} scheduled={currentStatus==="SCHEDULED"}/>}</div>{currentStatus==="ACTIVE"||currentStatus==="SCHEDULED"?(hasEnded?<div className="notice" role="status"><strong>Auction ended — confirming winner</strong><p>Bidding is closed. We are processing the final result. Check My Bids and Orders for the outcome.</p></div>:<BidPanel listingId={auctionId} currentPrice={price} minIncrement={minIncrement} buyNowPrice={buyNowPrice} isDemo={isDemo} isScheduled={currentStatus==="SCHEDULED"} isAuthenticated={isAuthenticated}/>):<div className="notice" role="status"><strong>{statusMessages[currentStatus].title}</strong><p>{statusMessages[currentStatus].detail}</p></div>}</div>;
 }
