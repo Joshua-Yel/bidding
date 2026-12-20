@@ -235,16 +235,20 @@ begin
     select * into v_order
     from public.orders
     where auction_id = p_auction_id
-      and status = 'PENDING_PAYMENT'
+      and status in ('PENDING_PAYMENT','PAYMENT_EXPIRED')
     for update;
 
-    if not found or v_order.payment_due_at is null or v_order.payment_due_at > v_now then
+    if not found then
       raise exception 'Winner payment deadline has not passed';
     end if;
-
-    update public.orders
-    set status = 'PAYMENT_EXPIRED', updated_at = v_now
-    where id = v_order.id;
+    if v_order.status = 'PENDING_PAYMENT' then
+      if v_order.payment_due_at is null or v_order.payment_due_at > v_now then
+        raise exception 'Winner payment deadline has not passed';
+      end if;
+      update public.orders
+      set status = 'PAYMENT_EXPIRED', updated_at = v_now
+      where id = v_order.id;
+    end if;
   end if;
 
   select * into v_existing
