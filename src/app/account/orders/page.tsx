@@ -49,11 +49,18 @@ function shipmentFor(row: OrderRow) {
   return Array.isArray(row.shipments) ? row.shipments[0] ?? null : row.shipments;
 }
 
-function FulfillmentForm({ orderId }: { orderId: string }) {
-  const [method, setMethod] = useState("SHIP");
+function FulfillmentForm({ row }: { row: OrderRow }) {
+  const orderId = row.id;
+  const [method, setMethod] = useState(row.fulfillment_method ?? "SHIP");
   const [address, setAddress] = useState({
-    recipient_name: "", phone: "", address_line_1: "", address_line_2: "",
-    barangay: "", city: "", province: "", postal_code: "",
+    recipient_name: row.shipping_address_snapshot?.recipient_name ?? "",
+    phone: row.shipping_address_snapshot?.phone ?? "",
+    address_line_1: row.shipping_address_snapshot?.address_line_1 ?? "",
+    address_line_2: row.shipping_address_snapshot?.address_line_2 ?? "",
+    barangay: row.shipping_address_snapshot?.barangay ?? "",
+    city: row.shipping_address_snapshot?.city ?? "",
+    province: row.shipping_address_snapshot?.province ?? "",
+    postal_code: row.shipping_address_snapshot?.postal_code ?? "",
   });
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -253,8 +260,8 @@ export default function MyOrders() {
                     )}
                   </div>
                 )}
-                {row.buyer_id === currentUserId && row.status === "PENDING_PAYMENT" && !row.fulfillment_method && (
-                  <FulfillmentForm orderId={row.id} />
+                {row.buyer_id === currentUserId && row.status === "PENDING_PAYMENT" && (
+                  <FulfillmentForm row={row} />
                 )}
                 {row.fulfillment_method && (
                   <div className="resolution-actions">
