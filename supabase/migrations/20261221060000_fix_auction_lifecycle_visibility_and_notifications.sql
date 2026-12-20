@@ -12,6 +12,20 @@ using (
   )
 );
 
+-- Repair existing bid notifications created with auction UUIDs instead of listing slugs.
+UPDATE public.notifications n
+SET action_url = CASE
+  WHEN n.type = 'NEW_BID' THEN '/seller/listings/' || l.id::text
+  ELSE '/auctions/' || l.slug
+END
+FROM public.listings l
+WHERE n.type IN ('NEW_BID','OUTBID')
+  AND n.metadata->>'listing_id' = l.id::text
+  AND n.action_url IS DISTINCT FROM CASE
+    WHEN n.type = 'NEW_BID' THEN '/seller/listings/' || l.id::text
+    ELSE '/auctions/' || l.slug
+  END;
+
 create or replace function public.notify_marketplace_event()
 returns trigger
 language plpgsql
