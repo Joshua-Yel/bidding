@@ -22,7 +22,7 @@ export default function SellerHome(){
   ]);
   if(listings.error)setMessage(listings.error.message);setItems((listings.data??[]) as unknown as Row[]);setOrders(shipments.count??0);setLoading(false);
  }
- useEffect(()=>{void load();},[]);
+ useEffect(()=>{let active=true;const supabase=createClient();void load();const channel=supabase.channel("seller-auction-dashboard").on("postgres_changes",{event:"UPDATE",schema:"public",table:"auctions"},()=>{if(active)void load();}).subscribe();return()=>{active=false;void supabase.removeChannel(channel);};},[]);
  const filtered=useMemo(()=>items.filter(x=>filter==="ALL"||(filter==="ENDED"?["ENDED","SOLD","UNSOLD"].includes(x.status):x.status===filter)),[items,filter]);
  const stats=[
   {label:"Active auctions",value:items.filter(x=>x.status==="ACTIVE"&&x.listing_type!=="FIXED_PRICE").length,icon:Activity,color:"text-emerald-600",bg:"bg-emerald-50"},
