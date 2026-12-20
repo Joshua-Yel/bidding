@@ -4,7 +4,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(80);
+select extensions.plan(88);
 
 -- Isolated users and category for the transaction tests.
 insert into auth.users (
@@ -767,6 +767,55 @@ select extensions.ok(
 select extensions.ok(
   to_regclass('public.payments_one_active_xendit_attempt_per_order') is not null,
   'An order cannot have multiple active or captured Xendit payment attempts'
+);
+
+
+-- Marketplace notifications are private, immutable except for read state,
+-- and emitted transactionally from order lifecycle changes.
+select extensions.ok(
+  exists (select 1 from information_schema.columns where table_schema='public' and table_name='notifications' and column_name='action_url'),
+  'Notifications expose a safe in-app destination'
+);
+select extensions.ok(
+  exists (select 1 from information_schema.columns where table_schema='public' and table_name='notifications' and column_name='metadata'),
+  'Notifications retain structured event metadata'
+);
+select extensions.ok(
+  (select relrowsecurity from pg_class where oid='public.notifications'::regclass),
+  'Notifications enforce row-level security'
+);
+select extensions.ok(
+  not has_table_privilege('authenticated','public.notifications','INSERT'),
+  'Users cannot forge notification records'
+);
+select extensions.ok(
+  not has_table_privilege('authenticated','public.notifications','DELETE'),
+  'Users cannot delete notification history'
+);
+select extensions.ok(
+  has_column_privilege('authenticated','public.notifications','read_at','UPDATE')
+  and not has_column_privilege('authenticated','public.notifications','title','UPDATE'),
+  'Users can update read state but cannot rewrite notification content'
+);
+select extensions.ok(
+  exists (
+    select 1 from public.notifications
+    where user_id='00000000-0000-4000-8000-000000000011'
+      and type='NEW_ORDER'
+      and metadata->>'order_id'='00000000-0000-4000-8000-000000000056'
+      and action_url='/seller/orders'
+  ),
+  'New order trigger notifies the seller with an order destination'
+);
+select extensions.ok(
+  exists (
+    select 1 from public.notifications
+    where user_id='00000000-0000-4000-8000-000000000012'
+      and type='ORDER_UPDATE'
+      and metadata->>'order_id'='00000000-0000-4000-8000-000000000056'
+      and metadata->>'status'='PAYMENT_EXPIRED'
+  ),
+  'Order status trigger notifies the buyer when payment expires'
 );
 
 select * from extensions.finish();
