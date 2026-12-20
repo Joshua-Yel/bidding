@@ -4,7 +4,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(88);
+select extensions.plan(94);
 
 -- Isolated users and category for the transaction tests.
 insert into auth.users (
@@ -816,6 +816,63 @@ select extensions.ok(
       and metadata->>'status'='PAYMENT_EXPIRED'
   ),
   'Order status trigger notifies the buyer when payment expires'
+);
+
+
+select extensions.ok(
+  exists (
+    select 1 from public.notifications
+    where user_id='00000000-0000-4000-8000-000000000011'
+      and type='NEW_BID'
+      and metadata->>'auction_id'='00000000-0000-4000-8000-000000000043'
+  ),
+  'A new auction bid notifies the seller'
+);
+select extensions.ok(
+  exists (
+    select 1 from public.notifications
+    where user_id='00000000-0000-4000-8000-000000000012'
+      and type='OUTBID'
+      and metadata->>'auction_id'='00000000-0000-4000-8000-000000000043'
+  ),
+  'A new higher bid notifies the previous bidder'
+);
+select extensions.ok(
+  exists (
+    select 1 from public.notifications
+    where user_id='00000000-0000-4000-8000-000000000011'
+      and type='NEW_OFFER'
+      and metadata->>'offer_id'='00000000-0000-4000-8000-000000000075'
+  ),
+  'A newly submitted offer notifies the seller'
+);
+select extensions.ok(
+  exists (
+    select 1 from public.notifications
+    where user_id='00000000-0000-4000-8000-000000000012'
+      and type='OFFER_UPDATE'
+      and metadata->>'offer_id'='00000000-0000-4000-8000-000000000075'
+      and metadata->>'status'='EXPIRED'
+  ),
+  'An offer status change notifies the buyer'
+);
+select extensions.ok(
+  exists (
+    select 1 from public.notifications
+    where user_id='00000000-0000-4000-8000-000000000014'
+      and type='SUCCESSOR_INVITATION'
+      and metadata->>'auction_id'='00000000-0000-4000-8000-000000000043'
+  ),
+  'A successor invitation notifies the invited bidder'
+);
+select extensions.ok(
+  exists (
+    select 1 from public.notifications
+    where user_id='00000000-0000-4000-8000-000000000011'
+      and type='SUCCESSOR_RESPONSE'
+      and metadata->>'auction_id'='00000000-0000-4000-8000-000000000043'
+  ),
+  'A successor response notifies the seller'
 );
 
 select * from extensions.finish();
