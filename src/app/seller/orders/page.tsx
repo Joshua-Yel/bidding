@@ -178,7 +178,7 @@ export default function SellerOrders() {
       }
       const { data, error } = await supabase
         .from("orders")
-        .select("id,status,payment_due_at,auction_id,item_subtotal_minor,shipping_minor,shipping_quote_minor,shipping_quote_status,shipping_quote_note,fulfillment_method,shipping_address_snapshot,shipments(id,carrier,tracking_number,tracking_url,status,seller_note),listings(title),auctions(status)")
+        .select("id,status,payment_due_at,auction_id,item_subtotal_minor,shipping_minor,shipping_quote_minor,shipping_quote_status,shipping_quote_note,shipping_quote_due_at,fulfillment_method,shipping_address_snapshot,shipments(id,carrier,tracking_number,tracking_url,status,seller_note),listings(title),auctions(status)")
         .eq("seller_id", user.id)
         .order("created_at", { ascending: false });
       if (!active) return;
