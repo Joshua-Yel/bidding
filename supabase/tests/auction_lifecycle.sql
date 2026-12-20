@@ -1178,6 +1178,7 @@ select extensions.throws_ok(
   'Buyer cannot change fulfillment while an Xendit checkout session is active'
 );
 
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000011',true);
 insert into public.listings(
   id,seller_id,category_id,listing_type,status,title,slug,description,condition,
   quantity,location_city,shipping_details,fixed_price_minor
@@ -1216,6 +1217,7 @@ select extensions.is(
 
 -- A shipping quote pauses the auction winner's payment deadline. The seller
 -- must not invoke a non-payment resolution while that deadline is suspended.
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000011',true);
 insert into public.listings(
   id,seller_id,category_id,listing_type,status,title,slug,description,condition,
   quantity,location_city,shipping_details
