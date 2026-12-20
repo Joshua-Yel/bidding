@@ -40,7 +40,7 @@ export function SiteHeader() {
       const result = supabase.auth.onAuthStateChange((_event, session) => {
         const currentUser = session?.user;
         if (alive) {
-          setUser(currentUser ? { id: currentUser.id, email: currentUser.email, name: currentUser.user_metadata?.full_name ?? currentUser.user_metadata?.name } : null);
+          setUser(currentUser ? { id: currentUser.id, email: currentUser.email, name: currentUser.user_metadata?.full_name ?? currentUser.user_metadata?.name, isAdmin: currentUser.app_metadata?.role === "admin" } : null);
           if (currentUser) void loadUnread(currentUser.id);
           else setUnread(0);
         }
@@ -94,6 +94,6 @@ export function SiteHeader() {
       <button className="mobile-menu" onClick={() => setOpen(!open)} aria-label={open ? "Close menu" : "Open menu"}>{open ? <X/> : <Menu/>}</button>
     </div>
     <div className="category-bar"><nav className="page-shell category-nav"><Link href="/browse">Browse all</Link><Link href="/auctions">Auctions</Link><Link href="/auctions?sort=ending">Ending soon</Link><Link href="/browse?type=fixed">Buy now</Link><Link href="/how-it-works">How bidding works</Link></nav></div>
-    {open && <nav className="mobile-drawer"><Link href="/browse" onClick={()=>setOpen(false)}>Browse all</Link><Link href="/auctions" onClick={()=>setOpen(false)}>Auctions</Link><Link href="/watchlist" onClick={()=>setOpen(false)}>Watchlist</Link><Link href="/messages" onClick={()=>setOpen(false)}>Messages</Link>{user && <Link href="/notifications" onClick={()=>setOpen(false)}>Notifications{unread > 0 ? ` (${unread})` : ""}</Link>}<Link href="/sell" onClick={()=>setOpen(false)}>+ Sell an item</Link>{user ? <><Link href="/account" onClick={()=>setOpen(false)}>My account</Link><button type="button" onClick={signOut}>Sign out</button></> : <Link href="/login" onClick={()=>setOpen(false)}>Sign in</Link>}</nav>}
+    {open && <nav className="mobile-drawer"><Link href="/browse" onClick={()=>setOpen(false)}>Browse all</Link><Link href="/auctions" onClick={()=>setOpen(false)}>Auctions</Link><Link href="/watchlist" onClick={()=>setOpen(false)}>Watchlist</Link><Link href="/messages" onClick={()=>setOpen(false)}>Messages</Link>{user && <Link href="/notifications" onClick={()=>setOpen(false)}>Notifications{unread > 0 ? ` (${unread})` : ""}</Link>}<Link href="/sell" onClick={()=>setOpen(false)}>+ Sell an item</Link>{user ? <>{user.isAdmin && <Link href="/admin/reports" onClick={()=>setOpen(false)}>Admin reports</Link>}<Link href="/account" onClick={()=>setOpen(false)}>My account</Link><button type="button" onClick={signOut}>Sign out</button></> : <Link href="/login" onClick={()=>setOpen(false)}>Sign in</Link>}</nav>}
   </header>;
 }
