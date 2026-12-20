@@ -4,7 +4,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(94);
+select extensions.plan(111);
 
 -- Isolated users and category for the transaction tests.
 insert into auth.users (
@@ -873,6 +873,158 @@ select extensions.ok(
       and metadata->>'auction_id'='00000000-0000-4000-8000-000000000043'
   ),
   'A successor response notifies the seller'
+);
+
+
+
+-- Manual shipping and pickup fulfillment are restricted to the order participants.
+select set_config('request.jwt.claim.role', 'authenticated', true);
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000011', true);
+insert into public.listings(
+  id, seller_id, category_id, listing_type, status, title, slug,
+  description, condition, quantity, location_city, shipping_details,
+  fixed_price_minor
+) values (
+  '00000000-0000-4000-8000-000000000057',
+  '00000000-0000-4000-8000-000000000011',
+  '00000000-0000-4000-8000-000000000021',
+  'FIXED_PRICE', 'SOLD', 'Manual fulfillment shipping test', 'manual-fulfillment-shipping-test',
+  'A sufficiently detailed description for the manual fulfillment test.',
+  'NEW', 0, 'Quezon City', 'Manual shipping or pickup', 15000
+);
+insert into public.orders(
+  id, listing_id, buyer_id, seller_id, status, item_subtotal_minor
+) values (
+  '00000000-0000-4000-8000-000000000058',
+  '00000000-0000-4000-8000-000000000057',
+  '00000000-0000-4000-8000-000000000012',
+  '00000000-0000-4000-8000-000000000011',
+  'PAID', 15000
+);
+
+select extensions.throws_ok(
+  $select public.buyer_set_order_fulfillment(
+    '00000000-0000-4000-8000-000000000058',
+    'SHIP',
+    '{"recipient_name":"Test Buyer","phone":"09170000000","address_line_1":"1 Test Street","city":"Quezon City","province":"Metro Manila"}'::jsonb
+  )$,
+  'P0001',
+  'Only the buyer can choose fulfillment',
+  'Seller cannot set the buyer fulfillment choice'
+);
+
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000012', true);
+select public.buyer_set_order_fulfillment(
+  '00000000-0000-4000-8000-000000000058',
+  'SHIP',
+  '{"recipient_name":"Test Buyer","phone":"09170000000","address_line_1":"1 Test Street","address_line_2":"Unit 2","barangay":"Test Barangay","city":"Quezon City","province":"Metro Manila","postal_code":"1100"}'::jsonb
+);
+select extensions.is(
+  (select fulfillment_method from public.orders where id='00000000-0000-4000-8000-000000000058'),
+  'SHIP',
+  'Buyer can choose manual shipping for a paid order'
+);
+select extensions.is(
+  (select shipping_address_snapshot->>'recipient_name' from public.orders where id='00000000-0000-4000-8000-000000000058'),
+  'Test Buyer',
+  'Buyer delivery details are snapshotted on the order'
+);
+
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000011', true);
+select public.seller_start_order_fulfillment(
+  '00000000-0000-4000-8000-000000000058',
+  'Manual Courier',
+  'TRACK-TEST-58',
+  'https://courier.example/track/TRACK-TEST-58',
+  'Packed and ready'
+);
+select extensions.is(
+  (select status from public.shipments where order_id='00000000-0000-4000-8000-000000000058'),
+  'PREPARING',
+  'Seller can create a manual shipment with courier details'
+);
+select extensions.is(
+  (select status::text from public.orders where id='00000000-0000-4000-8000-000000000058'),
+  'PREPARING',
+  'Starting fulfillment moves the order to preparing'
+);
+select public.seller_mark_order_shipped('00000000-0000-4000-8000-000000000058');
+select extensions.is(
+  (select status::text from public.orders where id='00000000-0000-4000-8000-000000000058'),
+  'SHIPPED',
+  'Seller can mark a prepared order as shipped'
+);
+select extensions.is(
+  (select tracking_number from public.shipments where order_id='00000000-0000-4000-8000-000000000058'),
+  'TRACK-TEST-58',
+  'Shipment retains its manual tracking number'
+);
+
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000012', true);
+select public.buyer_confirm_order_received('00000000-0000-4000-8000-000000000058');
+select extensions.is(
+  (select status::text from public.orders where id='00000000-0000-4000-8000-000000000058'),
+  'DELIVERED',
+  'Buyer confirmation marks the order delivered'
+);
+select extensions.is(
+  (select status from public.shipments where order_id='00000000-0000-4000-8000-000000000058'),
+  'DELIVERED',
+  'Buyer confirmation marks the shipment delivered'
+);
+
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000011', true);
+select public.seller_complete_order('00000000-0000-4000-8000-000000000058');
+select extensions.is(
+  (select status::text from public.orders where id='00000000-0000-4000-8000-000000000058'),
+  'COMPLETED',
+  'Seller can complete an order after buyer delivery confirmation'
+);
+
+-- Pickup uses the same order lifecycle without collecting a delivery address.
+insert into public.listings(
+  id, seller_id, category_id, listing_type, status, title, slug,
+  description, condition, quantity, location_city, shipping_details,
+  fixed_price_minor
+) values (
+  '00000000-0000-4000-8000-000000000059',
+  '00000000-0000-4000-8000-000000000011',
+  'FIXED_PRICE', 'SOLD', 'Pickup fulfillment test', 'pickup-fulfillment-test',
+  'A sufficiently detailed description for the pickup fulfillment test.',
+  'NEW', 0, 'Quezon City', 'Pickup by arrangement', 8000
+);
+insert into public.orders(
+  id, listing_id, buyer_id, seller_id, status, item_subtotal_minor
+) values (
+  '00000000-0000-4000-8000-000000000060',
+  '00000000-0000-4000-8000-000000000059',
+  '00000000-0000-4000-8000-000000000012',
+  '00000000-0000-4000-8000-000000000011',
+  'PAID', 8000
+);
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000012', true);
+select public.buyer_set_order_fulfillment(
+  '00000000-0000-4000-8000-000000000060', 'PICKUP', null
+);
+select extensions.is(
+  (select fulfillment_method from public.orders where id='00000000-0000-4000-8000-000000000060'),
+  'PICKUP',
+  'Buyer can choose pickup without entering a delivery address'
+);
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000011', true);
+select public.seller_start_order_fulfillment(
+  '00000000-0000-4000-8000-000000000060', null, null, null, 'Pickup at seller location by appointment'
+);
+select extensions.is(
+  (select carrier from public.shipments where order_id='00000000-0000-4000-8000-000000000060'),
+  'PICKUP',
+  'Pickup fulfillment is recorded without a courier'
+);
+select public.seller_mark_order_shipped('00000000-0000-4000-8000-000000000060');
+select extensions.is(
+  (select status::text from public.orders where id='00000000-0000-4000-8000-000000000060'),
+  'SHIPPED',
+  'Seller can mark a pickup order ready for collection'
 );
 
 select * from extensions.finish();
