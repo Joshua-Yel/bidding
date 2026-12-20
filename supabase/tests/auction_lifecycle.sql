@@ -4,7 +4,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(121);
+select extensions.plan(122);
 
 -- Isolated users and category for the transaction tests.
 insert into auth.users (
@@ -1121,6 +1121,23 @@ select extensions.throws_ok(
   $throws$select public.seller_submit_shipping_quote('00000000-0000-4000-8000-000000000061',1500,'Changed quote')$throws$,
   'P0001','Shipping quote can no longer be changed',
   'Seller cannot change an accepted shipping quote'
+);
+
+select set_config('request.jwt.claim.role','service_role',true);
+insert into public.payments(order_id,provider,status,amount_minor,currency,provider_reference)
+values (
+  '00000000-0000-4000-8000-000000000061',
+  'XENDIT','PENDING',13250,'PHP','test-active-session-61'
+);
+select set_config('request.jwt.claim.role','authenticated',true);
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000012',true);
+select extensions.throws_ok(
+  $throws$select public.buyer_set_order_fulfillment(
+    '00000000-0000-4000-8000-000000000061','PICKUP',null
+  )$throws$,
+  'P0001',
+  'An active checkout session exists. Complete it or wait for it to expire before changing fulfillment',
+  'Buyer cannot change fulfillment while an Xendit checkout session is active'
 );
 
 insert into public.listings(
