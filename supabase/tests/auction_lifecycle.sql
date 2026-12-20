@@ -929,6 +929,7 @@ select extensions.is(
   'Test Buyer',
   'Buyer delivery details are snapshotted on the order'
 );
+update public.orders set status='PAID' where id='00000000-0000-4000-8000-000000000058';
 
 select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000011', true);
 select public.seller_start_order_fulfillment(
