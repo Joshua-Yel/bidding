@@ -241,7 +241,7 @@ export default function MyOrders() {
                     {row.shipping_quote_status === "REQUESTED" && <span>Waiting for the seller to quote delivery. Payment is not available yet.</span>}
                     {row.shipping_quote_status === "QUOTED" && row.shipping_quote_minor !== null && (
                       <>
-                        <span>Seller's shipping quote: ₱{(row.shipping_quote_minor / 100).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                        <span>Seller’s shipping quote: ₱{(row.shipping_quote_minor / 100).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                         {row.shipping_quote_note && <span>Seller note: {row.shipping_quote_note}</span>}
                         <button onClick={() => acceptShippingQuote(row.id)} disabled={busyOrder === row.id}>{busyOrder === row.id ? "Accepting…" : "Accept shipping quote"}</button>
                       </>
