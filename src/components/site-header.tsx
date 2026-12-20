@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search, Menu, X, Gavel, UserRound, Heart, Store, MessageCircle, ChevronDown, LogOut, Package, Bell } from "lucide-react";
+import { Search, Menu, X, Gavel, UserRound, Heart, Store, MessageCircle, ChevronDown, LogOut, Package, Bell, ShieldCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
-type HeaderUser = { id: string; email?: string; name?: string };
+type HeaderUser = { id: string; email?: string; name?: string; isAdmin?: boolean };
 
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
@@ -29,7 +29,7 @@ export function SiteHeader() {
       supabase.auth.getSession().then(({ data }) => {
         const currentUser = data.session?.user;
         if (!alive) return;
-        setUser(currentUser ? { id: currentUser.id, email: currentUser.email, name: currentUser.user_metadata?.full_name ?? currentUser.user_metadata?.name } : null);
+        setUser(currentUser ? { id: currentUser.id, email: currentUser.email, name: currentUser.user_metadata?.full_name ?? currentUser.user_metadata?.name, isAdmin: currentUser.app_metadata?.role === "admin" } : null);
         if (currentUser) {
           void loadUnread(currentUser.id);
           channel = supabase.channel(`notifications-header-${currentUser.id}`)
@@ -85,6 +85,7 @@ export function SiteHeader() {
             <Link href="/account/bids" onClick={() => setAccountOpen(false)}><Gavel size={15}/> My Bids</Link>
             <Link href="/account/orders" onClick={() => setAccountOpen(false)}><Package size={15}/> Orders</Link>
             <Link href="/seller" onClick={() => setAccountOpen(false)}><Store size={15}/> Seller Workspace</Link>
+            {user.isAdmin && <Link href="/admin/reports" onClick={() => setAccountOpen(false)}><ShieldCheck size={15}/> Admin reports</Link>}
             <button type="button" onClick={signOut}><LogOut size={15}/> Sign out</button>
           </div>}
         </div> : <Link href="/login" className="account-link"><UserRound size={17}/> <span>Sign in</span></Link>}
