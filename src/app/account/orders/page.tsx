@@ -4,6 +4,28 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
+type AddressSnapshot = {
+  recipient_name?: string;
+  phone?: string;
+  address_line_1?: string;
+  address_line_2?: string;
+  barangay?: string;
+  city?: string;
+  province?: string;
+  postal_code?: string;
+};
+
+type ShipmentRow = {
+  id: string;
+  carrier: string | null;
+  tracking_number: string | null;
+  tracking_url: string | null;
+  status: string;
+  shipped_at: string | null;
+  delivered_at: string | null;
+  seller_note: string | null;
+};
+
 type OrderRow = {
   id: string;
   buyer_id: string;
@@ -14,14 +36,97 @@ type OrderRow = {
   currency: string;
   created_at: string;
   payment_due_at: string | null;
+  fulfillment_method: string | null;
+  shipping_address_snapshot: AddressSnapshot | null;
+  shipments: ShipmentRow | ShipmentRow[] | null;
   listings: { title: string; slug: string } | null;
 };
+
+function shipmentFor(row: OrderRow) {
+  return Array.isArray(row.shipments) ? row.shipments[0] ?? null : row.shipments;
+}
+
+function FulfillmentForm({ orderId }: { orderId: string }) {
+  const [method, setMethod] = useState("SHIP");
+  const [address, setAddress] = useState({
+    recipient_name: "", phone: "", address_line_1: "", address_line_2: "",
+    barangay: "", city: "", province: "", postal_code: "",
+  });
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+
+  function update(field: keyof typeof address, value: string) {
+    setAddress((current) => ({ ...current, [field]: value }));
+  }
+
+  async function save() {
+    setBusy(true);
+    setMessage("");
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.rpc("buyer_set_order_fulfillment", {
+        p_order_id: orderId,
+        p_method: method,
+        p_address: method === "SHIP" ? address : null,
+      });
+      if (error) throw error;
+      window.location.reload();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not save delivery details.");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="resolution-actions" aria-label="Choose order fulfillment">
+      <strong>Choose how you will receive this order</strong>
+      <label htmlFor={`fulfillment-${orderId}`}>Fulfillment</label>
+      <select id={`fulfillment-${orderId}`} value={method} onChange={(event) => setMethod(event.target.value)} disabled={busy}>
+        <option value="SHIP">Ship to my address</option>
+        <option value="PICKUP">Arrange pickup</option>
+      </select>
+      {method === "SHIP" && (
+        <div className="form-grid">
+          <label>Recipient name<input value={address.recipient_name} onChange={(event) => update("recipient_name", event.target.value)} /></label>
+          <label>Phone number<input value={address.phone} onChange={(event) => update("phone", event.target.value)} /></label>
+          <label>Address line 1<input value={address.address_line_1} onChange={(event) => update("address_line_1", event.target.value)} placeholder="House/building and street" /></label>
+          <label>Address line 2<input value={address.address_line_2} onChange={(event) => update("address_line_2", event.target.value)} /></label>
+          <label>Barangay<input value={address.barangay} onChange={(event) => update("barangay", event.target.value)} /></label>
+          <label>City / Municipality<input value={address.city} onChange={(event) => update("city", event.target.value)} /></label>
+          <label>Province<input value={address.province} onChange={(event) => update("province", event.target.value)} /></label>
+          <label>Postal code<input value={address.postal_code} onChange={(event) => update("postal_code", event.target.value)} /></label>
+        </div>
+      )}
+      <button onClick={save} disabled={busy}>{busy ? "Saving…" : "Save fulfillment details"}</button>
+      {message && <p className="form-message" role="alert">{message}</p>}
+    </section>
+  );
+}
 
 export default function MyOrders() {
   const [rows, setRows] = useState<OrderRow[]>([]);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [message, setMessage] = useState("Loading your orders…");
   const [busyOrder, setBusyOrder] = useState<string | null>(null);
+
+  async function loadOrders() {
+    const supabase = createClient();
+    const { data: { session } } = await supabase.auth.getSession();
+    const user = session?.user;
+    if (!user) {
+      setMessage("Your session could not be verified. Refresh the page or sign in again.");
+      return;
+    }
+    setCurrentUserId(user.id);
+    const { data, error } = await supabase
+      .from("orders")
+      .select("id,buyer_id,seller_id,status,item_subtotal_minor,shipping_minor,currency,created_at,payment_due_at,fulfillment_method,shipping_address_snapshot,shipments(id,carrier,tracking_number,tracking_url,status,shipped_at,delivered_at,seller_note),listings(title,slug)")
+      .or(`buyer_id.eq.${user.id},seller_id.eq.${user.id}`)
+      .order("created_at", { ascending: false });
+    if (error) throw error;
+    setRows((data ?? []) as unknown as OrderRow[]);
+    setMessage(data?.length ? "" : "No orders yet.");
+  }
 
   useEffect(() => {
     let live = true;
@@ -31,31 +136,27 @@ export default function MyOrders() {
     } else if (paymentReturn === "cancelled") {
       setMessage("Checkout was cancelled. Your order is still awaiting payment if its payment deadline has not passed.");
     }
-
-    try {
-      const supabase = createClient();
-      supabase.auth.getSession().then(async ({ data: { session } }) => {
-        const user = session?.user;
-        if (user && live) setCurrentUserId(user.id);
-        if (!user) {
-          if (live) setMessage("Your session could not be verified. Refresh the page or sign in again.");
-          return;
-        }
-        const { data, error } = await supabase
-          .from("orders")
-          .select("id,buyer_id,seller_id,status,item_subtotal_minor,shipping_minor,currency,created_at,payment_due_at,listings(title,slug)")
-          .or(`buyer_id.eq.${user.id},seller_id.eq.${user.id}`)
-          .order("created_at", { ascending: false });
-        if (live) {
-          setRows((data ?? []) as unknown as OrderRow[]);
-          if (error) setMessage(error.message);
-          else if (!data?.length && !paymentReturn) setMessage("No orders yet.");
-          else if (!paymentReturn) setMessage("");
-        }
-      });
-    } catch {
-      setMessage("Connect Supabase to view orders.");
-    }
+    const supabase = createClient();
+    supabase.auth.getSession().then(async ({ data: { session } }) => {
+      const user = session?.user;
+      if (!user) {
+        if (live) setMessage("Your session could not be verified. Refresh the page or sign in again.");
+        return;
+      }
+      const { data, error } = await supabase
+        .from("orders")
+        .select("id,buyer_id,seller_id,status,item_subtotal_minor,shipping_minor,currency,created_at,payment_due_at,fulfillment_method,shipping_address_snapshot,shipments(id,carrier,tracking_number,tracking_url,status,shipped_at,delivered_at,seller_note),listings(title,slug)")
+        .or(`buyer_id.eq.${user.id},seller_id.eq.${user.id}`)
+        .order("created_at", { ascending: false });
+      if (!live) return;
+      setCurrentUserId(user.id);
+      setRows((data ?? []) as unknown as OrderRow[]);
+      if (error) setMessage(error.message);
+      else if (!data?.length && !paymentReturn) setMessage("No orders yet.");
+      else if (!paymentReturn) setMessage("");
+    }).catch((error: unknown) => {
+      if (live) setMessage(error instanceof Error ? error.message : "Could not load orders.");
+    });
     return () => { live = false; };
   }, []);
 
@@ -64,9 +165,7 @@ export default function MyOrders() {
     setMessage("");
     try {
       const supabase = createClient();
-      const { data, error } = await supabase.functions.invoke("xendit-payments", {
-        body: { orderId },
-      });
+      const { data, error } = await supabase.functions.invoke("xendit-payments", { body: { orderId } });
       if (error) throw error;
       if (typeof data?.paymentUrl !== "string" || !data.paymentUrl.startsWith("https://")) {
         throw new Error(data?.error ?? "The payment provider did not return a valid checkout link.");
@@ -74,6 +173,20 @@ export default function MyOrders() {
       window.location.assign(data.paymentUrl);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not start checkout. Please try again.");
+      setBusyOrder(null);
+    }
+  }
+
+  async function confirmReceived(orderId: string) {
+    setBusyOrder(orderId);
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.rpc("buyer_confirm_order_received", { p_order_id: orderId });
+      if (error) throw error;
+      await loadOrders();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not confirm receipt.");
+    } finally {
       setBusyOrder(null);
     }
   }
@@ -87,29 +200,43 @@ export default function MyOrders() {
       </div>
       {rows.length ? (
         <div className="seller-list">
-          {rows.map((row) => (
-            <div key={row.id}>
-              <strong>{row.listings?.title ?? "Marketplace order"}</strong>
-              <span>
-                ₱{((row.item_subtotal_minor + row.shipping_minor) / 100).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                {" · "}{row.status.replaceAll("_", " ")}
-              </span>
-              {row.buyer_id === currentUserId && row.status === "PENDING_PAYMENT" && (
-                <div className="resolution-actions">
-                  <span>
-                    {row.payment_due_at && new Date(row.payment_due_at).getTime() <= Date.now()
-                      ? "Payment deadline passed."
-                      : "Complete payment to proceed with this order."}
-                  </span>
-                  {(!row.payment_due_at || new Date(row.payment_due_at).getTime() > Date.now()) && (
-                    <button onClick={() => pay(row.id)} disabled={busyOrder === row.id}>
-                      {busyOrder === row.id ? "Preparing checkout…" : "Pay with Xendit"}
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
-          ))}
+          {rows.map((row) => {
+            const shipment = shipmentFor(row);
+            const address = row.shipping_address_snapshot;
+            return (
+              <div key={row.id}>
+                <strong>{row.listings?.title ?? "Marketplace order"}</strong>
+                <span>
+                  ₱{((row.item_subtotal_minor + row.shipping_minor) / 100).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  {" · "}{row.status.replaceAll("_", " ")}
+                </span>
+                {row.buyer_id === currentUserId && row.status === "PENDING_PAYMENT" && (
+                  <div className="resolution-actions">
+                    <span>{row.payment_due_at && new Date(row.payment_due_at).getTime() <= Date.now() ? "Payment deadline passed." : "Complete payment to proceed with this order."}</span>
+                    {(!row.payment_due_at || new Date(row.payment_due_at).getTime() > Date.now()) && (
+                      <button onClick={() => pay(row.id)} disabled={busyOrder === row.id}>{busyOrder === row.id ? "Preparing checkout…" : "Pay with Xendit"}</button>
+                    )}
+                  </div>
+                )}
+                {row.buyer_id === currentUserId && row.status === "PAID" && !row.fulfillment_method && (
+                  <FulfillmentForm orderId={row.id} />
+                )}
+                {row.fulfillment_method && (
+                  <div className="resolution-actions">
+                    <strong>{row.fulfillment_method === "PICKUP" ? "Pickup" : "Shipping"} · {row.status.replaceAll("_", " ")}</strong>
+                    {address && <span>{address.recipient_name} · {address.phone} · {[address.address_line_1, address.address_line_2, address.barangay, address.city, address.province, address.postal_code].filter(Boolean).join(", ")}</span>}
+                    {shipment?.carrier && shipment.carrier !== "PICKUP" && <span>Courier: {shipment.carrier}</span>}
+                    {shipment?.tracking_number && <span>Tracking number: {shipment.tracking_number}</span>}
+                    {shipment?.tracking_url && <a className="text-link" href={shipment.tracking_url} target="_blank" rel="noreferrer">Open tracking page</a>}
+                    {shipment?.seller_note && <span>Seller note: {shipment.seller_note}</span>}
+                    {row.fulfillment_method === "PICKUP" && row.status === "SHIPPED" && <strong>Ready for pickup — coordinate the handoff with the seller.</strong>}
+                    {row.status === "SHIPPED" && <button onClick={() => confirmReceived(row.id)} disabled={busyOrder === row.id}>{busyOrder === row.id ? "Confirming…" : "Confirm I received this order"}</button>}
+                    {shipment?.delivered_at && <span>Received: {new Date(shipment.delivered_at).toLocaleString("en-PH")}</span>}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       ) : (
         <div className="empty-state">{message}<p><Link className="text-link" href="/browse">Browse listings</Link></p></div>
