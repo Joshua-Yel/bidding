@@ -31,6 +31,10 @@ begin
   if v_order.buyer_id <> v_user then raise exception 'Only the buyer can choose fulfillment'; end if;
   if v_order.status <> 'PENDING_PAYMENT' then raise exception 'Fulfillment must be selected before payment'; end if;
   if exists(select 1 from public.shipments where order_id=p_order_id) then raise exception 'Fulfillment has already started'; end if;
+  if exists(select 1 from public.payments where order_id=p_order_id
+            and provider='XENDIT' and status in ('PENDING','AUTHORIZED')) then
+    raise exception 'An active checkout session exists. Complete it or wait for it to expire before changing fulfillment';
+  end if;
   if v_order.payment_due_at is not null and v_order.payment_due_at <= clock_timestamp() then
     raise exception 'The payment deadline has passed';
   end if;
