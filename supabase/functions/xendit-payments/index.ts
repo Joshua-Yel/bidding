@@ -221,7 +221,9 @@ async function handleWebhook(request: Request) {
   const payload = asRecord(await request.json().catch(() => ({})));
   const eventType = typeof payload.event === "string" ? payload.event : "";
   const data = asRecord(payload.data);
-  const sessionId = typeof data.payment_session_id === "string" ? data.payment_session_id : "";
+  const sessionId = typeof data.payment_session_id === "string"
+    ? data.payment_session_id
+    : typeof data.id === "string" ? data.id : "";
   const referenceId = typeof data.reference_id === "string" ? data.reference_id : "";
   const orderId = referenceId.startsWith("order_") ? referenceId.slice(6) : "";
 
