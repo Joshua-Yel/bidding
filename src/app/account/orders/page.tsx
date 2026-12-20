@@ -19,6 +19,7 @@ type OrderRow = {
 
 export default function MyOrders() {
   const [rows, setRows] = useState<OrderRow[]>([]);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [message, setMessage] = useState("Loading your orders…");
   const [busyOrder, setBusyOrder] = useState<string | null>(null);
 
@@ -35,6 +36,7 @@ export default function MyOrders() {
       const supabase = createClient();
       supabase.auth.getSession().then(async ({ data: { session } }) => {
         const user = session?.user;
+        if (user && live) setCurrentUserId(user.id);
         if (!user) {
           if (live) setMessage("Your session could not be verified. Refresh the page or sign in again.");
           return;
@@ -92,7 +94,7 @@ export default function MyOrders() {
                 ₱{((row.item_subtotal_minor + row.shipping_minor) / 100).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 {" · "}{row.status.replaceAll("_", " ")}
               </span>
-              {row.buyer_id && row.status === "PENDING_PAYMENT" && (
+              {row.buyer_id === currentUserId && row.status === "PENDING_PAYMENT" && (
                 <div className="resolution-actions">
                   <span>
                     {row.payment_due_at && new Date(row.payment_due_at).getTime() <= Date.now()
