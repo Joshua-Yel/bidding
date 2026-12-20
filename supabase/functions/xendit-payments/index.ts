@@ -88,7 +88,7 @@ async function createSession(request: Request) {
 
   const { data: order, error: orderError } = await supabase
     .from("orders")
-    .select("id,buyer_id,status,item_subtotal_minor,shipping_minor,currency,payment_due_at,listing_id")
+    .select("id,buyer_id,status,item_subtotal_minor,shipping_minor,shipping_quote_status,fulfillment_method,currency,payment_due_at,listing_id")
     .eq("id", orderId)
     .eq("buyer_id", user.id)
     .maybeSingle();
@@ -99,6 +99,15 @@ async function createSession(request: Request) {
     return json({ error: "The payment deadline for this order has passed." }, 409);
   }
   if (order.currency !== "PHP") return json({ error: "Only PHP orders are currently supported." }, 409);
+  if (!order.fulfillment_method) {
+    return json({ error: "Choose shipping or pickup before payment." }, 409);
+  }
+  if (order.fulfillment_method === "SHIP" && order.shipping_quote_status !== "ACCEPTED") {
+    return json({ error: "Accept the seller's shipping quote before payment." }, 409);
+  }
+  if (order.fulfillment_method === "PICKUP" && Number(order.shipping_minor) !== 0) {
+    return json({ error: "Pickup orders cannot include a shipping charge." }, 409);
+  }
 
   const amountMinor = Number(order.item_subtotal_minor) + Number(order.shipping_minor);
   if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0) return json({ error: "The order total is invalid." }, 409);
