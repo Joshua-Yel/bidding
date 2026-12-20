@@ -225,9 +225,13 @@ async function handleWebhook(request: Request) {
   const referenceId = typeof data.reference_id === "string" ? data.reference_id : "";
   const orderId = referenceId.startsWith("order_") ? referenceId.slice(6) : "";
 
-  if (!sessionId || !uuidPattern.test(orderId)) return json({ error: "Invalid payment session event." }, 400);
   if (eventType !== "payment_session.completed" && eventType !== "payment_session.expired") {
     return json({ received: true, ignored: true });
+  }
+  // Xendit's dashboard test notifications may not reference a real marketplace
+  // order. Acknowledge them without changing any order or payment state.
+  if (!sessionId || !uuidPattern.test(orderId)) {
+    return json({ received: true, ignored: true, reason: "unmatched_order_reference" });
   }
 
   const supabase = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
