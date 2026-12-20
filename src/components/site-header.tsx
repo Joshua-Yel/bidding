@@ -19,16 +19,13 @@ export function SiteHeader() {
     let alive = true;
     let authSubscription: { unsubscribe: () => void } | undefined;
     let channel: ReturnType<ReturnType<typeof createClient>["channel"]> | undefined;
-    let supabase: ReturnType<typeof createClient> | undefined;
-
-    async function loadUnread(userId: string) {
-      if (!supabase) return;
-      const { count, error } = await supabase.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", userId).is("read_at", null);
-      if (alive && !error) setUnread(count ?? 0);
-    }
 
     try {
-      supabase = createClient();
+      const supabase = createClient();
+      async function loadUnread(userId: string) {
+        const { count, error } = await supabase.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", userId).is("read_at", null);
+        if (alive && !error) setUnread(count ?? 0);
+      }
       supabase.auth.getSession().then(({ data }) => {
         const currentUser = data.session?.user;
         if (!alive) return;
@@ -50,7 +47,7 @@ export function SiteHeader() {
       });
       authSubscription = result.data.subscription;
     } catch { setUser(null); }
-    return () => { alive = false; authSubscription?.unsubscribe(); if (channel && supabase) void supabase.removeChannel(channel); };
+    return () => { alive = false; authSubscription?.unsubscribe(); if (channel) void channel.unsubscribe(); };
   }, []);
 
   async function signOut() {
