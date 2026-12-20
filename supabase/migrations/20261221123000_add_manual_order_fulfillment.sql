@@ -49,7 +49,7 @@ begin
   end if;
 
   if upper(p_method) = 'SHIP' then
-    if jsonb_typeof(p_address) <> 'object'
+    if p_address is null or jsonb_typeof(p_address) is distinct from 'object'
        or nullif(btrim(p_address->>'recipient_name'), '') is null
        or nullif(btrim(p_address->>'phone'), '') is null
        or nullif(btrim(p_address->>'address_line_1'), '') is null
@@ -138,7 +138,7 @@ begin
       tracking_url = excluded.tracking_url,
       seller_note = excluded.seller_note,
       updated_at = clock_timestamp()
-  where public.shipments.status = 'PREPARING';
+  where shipments.status = 'PREPARING';
 
   if not found then raise exception 'Shipment has already been dispatched'; end if;
 
