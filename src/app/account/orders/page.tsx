@@ -33,6 +33,9 @@ type OrderRow = {
   status: string;
   item_subtotal_minor: number;
   shipping_minor: number;
+  shipping_quote_minor: number | null;
+  shipping_quote_status: string;
+  shipping_quote_note: string | null;
   currency: string;
   created_at: string;
   payment_due_at: string | null;
@@ -120,7 +123,7 @@ export default function MyOrders() {
     setCurrentUserId(user.id);
     const { data, error } = await supabase
       .from("orders")
-      .select("id,buyer_id,seller_id,status,item_subtotal_minor,shipping_minor,currency,created_at,payment_due_at,fulfillment_method,shipping_address_snapshot,shipments(id,carrier,tracking_number,tracking_url,status,shipped_at,delivered_at,seller_note),listings(title,slug)")
+      .select("id,buyer_id,seller_id,status,item_subtotal_minor,shipping_minor,shipping_quote_minor,shipping_quote_status,shipping_quote_note,currency,created_at,payment_due_at,fulfillment_method,shipping_address_snapshot,shipments(id,carrier,tracking_number,tracking_url,status,shipped_at,delivered_at,seller_note),listings(title,slug)")
       .or(`buyer_id.eq.${user.id},seller_id.eq.${user.id}`)
       .order("created_at", { ascending: false });
     if (error) throw error;
@@ -177,6 +180,21 @@ export default function MyOrders() {
     }
   }
 
+  async function acceptShippingQuote(orderId: string) {
+    setBusyOrder(orderId);
+    setMessage("");
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.rpc("buyer_accept_shipping_quote", { p_order_id: orderId });
+      if (error) throw error;
+      await loadOrders();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not accept the shipping quote.");
+    } finally {
+      setBusyOrder(null);
+    }
+  }
+
   async function confirmReceived(orderId: string) {
     setBusyOrder(orderId);
     try {
@@ -210,15 +228,32 @@ export default function MyOrders() {
                   ₱{((row.item_subtotal_minor + row.shipping_minor) / 100).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   {" · "}{row.status.replaceAll("_", " ")}
                 </span>
-                {row.buyer_id === currentUserId && row.status === "PENDING_PAYMENT" && (
+                {row.buyer_id === currentUserId && row.status === "PENDING_PAYMENT" && row.fulfillment_method === "SHIP" && (
                   <div className="resolution-actions">
-                    <span>{row.payment_due_at && new Date(row.payment_due_at).getTime() <= Date.now() ? "Payment deadline passed." : "Complete payment to proceed with this order."}</span>
+                    <strong>Shipping quote</strong>
+                    {row.shipping_quote_status === "REQUESTED" && <span>Waiting for the seller to quote delivery. Payment is not available yet.</span>}
+                    {row.shipping_quote_status === "QUOTED" && row.shipping_quote_minor !== null && (
+                      <>
+                        <span>Seller's shipping quote: ₱{(row.shipping_quote_minor / 100).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                        {row.shipping_quote_note && <span>Seller note: {row.shipping_quote_note}</span>}
+                        <button onClick={() => acceptShippingQuote(row.id)} disabled={busyOrder === row.id}>{busyOrder === row.id ? "Accepting…" : "Accept shipping quote"}</button>
+                      </>
+                    )}
+                    {row.shipping_quote_status === "ACCEPTED" && <span>Shipping quote accepted.</span>}
+                  </div>
+                )}
+                {row.buyer_id === currentUserId && row.status === "PENDING_PAYMENT" && row.fulfillment_method === "PICKUP" && (
+                  <div className="resolution-actions"><span>Pickup selected. No shipping fee will be charged.</span></div>
+                )}
+                {row.buyer_id === currentUserId && row.status === "PENDING_PAYMENT" && row.fulfillment_method && (row.fulfillment_method === "PICKUP" || row.shipping_quote_status === "ACCEPTED") && (
+                  <div className="resolution-actions">
+                    <span>Complete payment to proceed. Total: ₱{((row.item_subtotal_minor + row.shipping_minor) / 100).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                     {(!row.payment_due_at || new Date(row.payment_due_at).getTime() > Date.now()) && (
                       <button onClick={() => pay(row.id)} disabled={busyOrder === row.id}>{busyOrder === row.id ? "Preparing checkout…" : "Pay with Xendit"}</button>
                     )}
                   </div>
                 )}
-                {row.buyer_id === currentUserId && row.status === "PAID" && !row.fulfillment_method && (
+                {row.buyer_id === currentUserId && row.status === "PENDING_PAYMENT" && !row.fulfillment_method && (
                   <FulfillmentForm orderId={row.id} />
                 )}
                 {row.fulfillment_method && (
