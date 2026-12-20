@@ -4,7 +4,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(127);
+select extensions.plan(129);
 
 -- Isolated users and category for the transaction tests.
 insert into auth.users (
@@ -1070,6 +1070,9 @@ insert into public.orders(
   '00000000-0000-4000-8000-000000000011',
   'PENDING_PAYMENT',12000,now()+interval '1 day'
 );
+insert into public.inventory_reservations(listing_id,buyer_id,order_id,quantity,expires_at)
+select listing_id,buyer_id,id,1,payment_due_at
+from public.orders where id='00000000-0000-4000-8000-000000000061';
 
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000012',true);
 select public.buyer_set_order_fulfillment(
@@ -1084,6 +1087,10 @@ select extensions.is(
 select extensions.ok(
   (select payment_due_at is null from public.orders where id='00000000-0000-4000-8000-000000000061'),
   'Shipping request pauses the payment deadline while the seller prepares a quote'
+);
+select extensions.ok(
+  (select expires_at='infinity'::timestamptz from public.inventory_reservations where order_id='00000000-0000-4000-8000-000000000061'),
+  'Shipping quote keeps reserved inventory from expiring while the seller prepares a quote'
 );
 select extensions.throws_ok(
   $throws$select public.seller_submit_shipping_quote('00000000-0000-4000-8000-000000000061',1250,'Test quote')$throws$,
@@ -1124,6 +1131,10 @@ select extensions.is(
 select extensions.ok(
   (select payment_due_at > now() from public.orders where id='00000000-0000-4000-8000-000000000061'),
   'Accepting the quote starts a fresh configured payment window'
+);
+select extensions.ok(
+  (select r.expires_at=o.payment_due_at from public.inventory_reservations r join public.orders o on o.id=r.order_id where r.order_id='00000000-0000-4000-8000-000000000061'),
+  'Inventory reservation expiry follows the renewed payment deadline'
 );
 select extensions.ok(
   not has_function_privilege('anon','public.seller_submit_shipping_quote(uuid,bigint,text)','EXECUTE'),
