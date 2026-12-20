@@ -18,6 +18,10 @@ type OrderRow = {
   payment_due_at: string | null;
   auction_id: string | null;
   item_subtotal_minor: number;
+  shipping_minor: number;
+  shipping_quote_minor: number | null;
+  shipping_quote_status: string;
+  shipping_quote_note: string | null;
   fulfillment_method: string | null;
   shipping_address_snapshot: {
     recipient_name?: string;
@@ -36,6 +40,47 @@ type OrderRow = {
 
 function shipmentFor(row: OrderRow) {
   return Array.isArray(row.shipments) ? row.shipments[0] ?? null : row.shipments;
+}
+
+function ShippingQuoteEditor({ row, onRefresh }: { row: OrderRow; onRefresh: () => Promise<void> }) {
+  const [amount, setAmount] = useState(row.shipping_quote_minor === null ? "" : (row.shipping_quote_minor / 100).toFixed(2));
+  const [note, setNote] = useState(row.shipping_quote_note ?? "");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+
+  async function submit() {
+    const value = Number(amount);
+    if (!Number.isFinite(value) || value < 0 || Math.round(value * 100) !== value * 100) {
+      setMessage("Enter a valid amount in pesos (up to two decimal places).");
+      return;
+    }
+    setBusy(true);
+    setMessage("");
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.rpc("seller_submit_shipping_quote", {
+        p_order_id: row.id,
+        p_shipping_minor: Math.round(value * 100),
+        p_note: note,
+      });
+      if (error) throw error;
+      await onRefresh();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not submit the shipping quote.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="resolution-actions">
+      <strong>{row.shipping_quote_status === "QUOTED" ? "Update shipping quote" : "Submit shipping quote"}</strong>
+      <label>Shipping fee (₱)<input type="number" min="0" step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} /></label>
+      <label>Note for buyer (optional)<textarea rows={2} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Courier estimate, delivery coverage, or other details" /></label>
+      <button onClick={submit} disabled={busy}>{busy ? "Submitting…" : "Send shipping quote"}</button>
+      {message && <p className="form-message" role="alert">{message}</p>}
+    </section>
+  );
 }
 
 function FulfillmentEditor({ row, onRefresh }: { row: OrderRow; onRefresh: () => Promise<void> }) {
@@ -113,7 +158,7 @@ export default function SellerOrders() {
     if (!user) throw new Error("Your session could not be verified. Refresh the page or sign in again.");
     const { data, error } = await supabase
       .from("orders")
-      .select("id,status,payment_due_at,auction_id,item_subtotal_minor,fulfillment_method,shipping_address_snapshot,shipments(id,carrier,tracking_number,tracking_url,status,seller_note),listings(title),auctions(status)")
+      .select("id,status,payment_due_at,auction_id,item_subtotal_minor,shipping_minor,shipping_quote_minor,shipping_quote_status,shipping_quote_note,fulfillment_method,shipping_address_snapshot,shipments(id,carrier,tracking_number,tracking_url,status,seller_note),listings(title),auctions(status)")
       .eq("seller_id", user.id)
       .order("created_at", { ascending: false });
     if (error) throw error;
@@ -188,6 +233,15 @@ export default function SellerOrders() {
                   <span>Ship to: {address.recipient_name} · {address.phone} · {[address.address_line_1, address.address_line_2, address.barangay, address.city, address.province, address.postal_code].filter(Boolean).join(", ")}</span>
                 )}
                 {row.status === "PAID" && !row.fulfillment_method && <span>Waiting for the buyer to choose shipping or pickup.</span>}
+                {row.status === "PENDING_PAYMENT" && row.fulfillment_method === "SHIP" && (
+                  <>
+                    <span>Buyer requested shipping. Item subtotal: ₱{(row.item_subtotal_minor / 100).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}.</span>
+                    {row.shipping_quote_status === "ACCEPTED" ? (
+                      <span>Buyer accepted shipping fee: ₱{(row.shipping_minor / 100).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}. Awaiting payment.</span>
+                    ) : <ShippingQuoteEditor row={row} onRefresh={refresh} />}
+                  </>
+                )}
+                {row.status === "PENDING_PAYMENT" && row.fulfillment_method === "PICKUP" && <span>Buyer selected pickup. No shipping quote is needed; awaiting buyer payment.</span>}
                 {row.fulfillment_method && row.status !== "COMPLETED" && (
                   <span>{row.fulfillment_method === "PICKUP" ? "Pickup requested" : "Shipping requested"}</span>
                 )}
