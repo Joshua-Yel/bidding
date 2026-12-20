@@ -4,7 +4,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(111);
+select extensions.plan(122);
 
 -- Isolated users and category for the transaction tests.
 insert into auth.users (
@@ -1044,6 +1044,117 @@ select extensions.ok(
 select extensions.ok(
   not has_function_privilege('anon', 'public.seller_start_order_fulfillment(uuid,text,text,text,text)', 'EXECUTE'),
   'Anonymous users cannot start seller fulfillment'
+);
+
+
+-- Shipping is quoted and accepted before the buyer can pay.
+insert into public.listings(
+  id,seller_id,category_id,listing_type,status,title,slug,description,condition,
+  quantity,location_city,shipping_details,fixed_price_minor
+) values (
+  '00000000-0000-4000-8000-000000000061',
+  '00000000-0000-4000-8000-000000000011',
+  '00000000-0000-4000-8000-000000000021',
+  'FIXED_PRICE','SOLD','Shipping quote test item','shipping-quote-test-item',
+  'A sufficiently detailed description for the shipping quote test fixture.',
+  'NEW',0,'Quezon City','Seller quotes delivery',12000
+);
+insert into public.orders(
+  id,listing_id,buyer_id,seller_id,status,item_subtotal_minor,payment_due_at
+) values (
+  '00000000-0000-4000-8000-000000000061',
+  '00000000-0000-4000-8000-000000000061',
+  '00000000-0000-4000-8000-000000000012',
+  '00000000-0000-4000-8000-000000000011',
+  'PENDING_PAYMENT',12000,now()+interval '1 day'
+);
+
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000012',true);
+select public.buyer_set_order_fulfillment(
+  '00000000-0000-4000-8000-000000000061','SHIP',
+  '{"recipient_name":"Quote Buyer","phone":"09170000000","address_line_1":"1 Test Street","city":"Quezon City","province":"Metro Manila"}'::jsonb
+);
+select extensions.is(
+  (select shipping_quote_status from public.orders where id='00000000-0000-4000-8000-000000000061'),
+  'REQUESTED',
+  'Shipping selection requests a seller quote before payment'
+);
+select extensions.throws_ok(
+  $throws$select public.seller_submit_shipping_quote('00000000-0000-4000-8000-000000000061',1250,'Test quote')$throws$,
+  'P0001','Only the seller can quote shipping',
+  'Buyer cannot submit a seller shipping quote'
+);
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000011',true);
+select public.seller_submit_shipping_quote(
+  '00000000-0000-4000-8000-000000000061',1250,'Courier delivery estimate'
+);
+select extensions.is(
+  (select shipping_quote_status from public.orders where id='00000000-0000-4000-8000-000000000061'),
+  'QUOTED',
+  'Seller quote is saved and awaits buyer acceptance'
+);
+select extensions.is(
+  (select shipping_minor from public.orders where id='00000000-0000-4000-8000-000000000061'),
+  0::bigint,
+  'Quoted shipping is not added to the payable total before acceptance'
+);
+select extensions.throws_ok(
+  $throws$select public.buyer_accept_shipping_quote('00000000-0000-4000-8000-000000000061')$throws$,
+  'P0001','Only the buyer can accept this quote',
+  'Seller cannot accept the buyer shipping quote'
+);
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000012',true);
+select public.buyer_accept_shipping_quote('00000000-0000-4000-8000-000000000061');
+select extensions.is(
+  (select shipping_minor from public.orders where id='00000000-0000-4000-8000-000000000061'),
+  1250::bigint,
+  'Accepted shipping quote becomes the order shipping amount'
+);
+select extensions.is(
+  (select shipping_quote_status from public.orders where id='00000000-0000-4000-8000-000000000061'),
+  'ACCEPTED',
+  'Accepted quote is locked for payment'
+);
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000011',true);
+select extensions.throws_ok(
+  $throws$select public.seller_submit_shipping_quote('00000000-0000-4000-8000-000000000061',1500,'Changed quote')$throws$,
+  'P0001','Shipping quote can no longer be changed',
+  'Seller cannot change an accepted shipping quote'
+);
+
+insert into public.listings(
+  id,seller_id,category_id,listing_type,status,title,slug,description,condition,
+  quantity,location_city,shipping_details,fixed_price_minor
+) values (
+  '00000000-0000-4000-8000-000000000062',
+  '00000000-0000-4000-8000-000000000011',
+  '00000000-0000-4000-8000-000000000021',
+  'FIXED_PRICE','SOLD','Pickup before payment test','pickup-before-payment-test',
+  'A sufficiently detailed description for the pickup before payment test.',
+  'NEW',0,'Quezon City','Pickup available',8000
+);
+insert into public.orders(
+  id,listing_id,buyer_id,seller_id,status,item_subtotal_minor,payment_due_at
+) values (
+  '00000000-0000-4000-8000-000000000062',
+  '00000000-0000-4000-8000-000000000062',
+  '00000000-0000-4000-8000-000000000012',
+  '00000000-0000-4000-8000-000000000011',
+  'PENDING_PAYMENT',8000,now()+interval '1 day'
+);
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000012',true);
+select public.buyer_set_order_fulfillment(
+  '00000000-0000-4000-8000-000000000062','PICKUP',null
+);
+select extensions.is(
+  (select shipping_minor from public.orders where id='00000000-0000-4000-8000-000000000062'),
+  0::bigint,
+  'Pickup selected before payment has no shipping fee'
+);
+select extensions.is(
+  (select shipping_quote_status from public.orders where id='00000000-0000-4000-8000-000000000062'),
+  'NOT_REQUIRED',
+  'Pickup does not require a shipping quote'
 );
 
 select * from extensions.finish();
