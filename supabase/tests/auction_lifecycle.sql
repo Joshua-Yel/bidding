@@ -4,7 +4,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(131);
+select extensions.plan(132);
 
 -- Isolated users and category for the transaction tests.
 insert into auth.users (
@@ -1250,6 +1250,14 @@ select extensions.throws_ok(
   $throws$select public.select_nonpayment_resolution('00000000-0000-4000-8000-000000000063','RELIST')$throws$,
   'P0001','Winner payment deadline has not passed',
   'Seller cannot resolve an auction while its shipping quote pauses the payment deadline'
+);
+
+update public.orders set status='PAYMENT_EXPIRED' where id='00000000-0000-4000-8000-000000000063';
+select public.select_nonpayment_resolution('00000000-0000-4000-8000-000000000063','RELIST');
+select extensions.is(
+  (select status from public.auctions where id='00000000-0000-4000-8000-000000000063'),
+  'NO_SALE',
+  'Seller can resolve an auction after the worker has already expired its payment order'
 );
 
 select * from extensions.finish();
