@@ -23,7 +23,7 @@ export type Listing = {
   isDemo?: boolean;
   startsAt?: string;
   endsAt?: string;
-  status: "ACTIVE" | "FIXED_PRICE" | "SCHEDULED";
+  status: "ACTIVE" | "FIXED_PRICE" | "SCHEDULED" | "AWAITING_PAYMENT" | "PAYMENT_COMPLETED" | "FULFILLMENT" | "COMPLETED" | "RESOLUTION_REQUIRED" | "NO_SALE" | "CANCELLED";
   offerEnabled?: boolean;
   description: string;
 };
