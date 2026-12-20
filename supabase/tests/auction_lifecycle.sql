@@ -4,7 +4,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(72);
+select extensions.plan(79);
 
 -- Isolated users and category for the transaction tests.
 insert into auth.users (
@@ -732,6 +732,41 @@ select extensions.ok(
 select extensions.ok(
   has_column_privilege('authenticated', 'public.payments', 'status', 'SELECT'),
   'Authenticated order participants can read the safe payment status column'
+);
+
+
+-- Xendit payment session data is private and finalized only by the webhook worker.
+select extensions.ok(
+  to_regclass('public.xendit_webhook_events') is not null,
+  'Xendit webhook event ledger exists'
+);
+select extensions.ok(
+  (select relrowsecurity from pg_class where oid = 'public.xendit_webhook_events'::regclass),
+  'Xendit webhook event ledger has row-level security enabled'
+);
+select extensions.ok(
+  not has_table_privilege('anon', 'public.xendit_webhook_events', 'SELECT'),
+  'Anonymous users cannot read Xendit webhook events'
+);
+select extensions.ok(
+  not has_table_privilege('authenticated', 'public.xendit_webhook_events', 'SELECT'),
+  'Authenticated users cannot read Xendit webhook events'
+);
+select extensions.ok(
+  not has_function_privilege('anon', 'public.finalize_xendit_payment(text,text,uuid,text,text,text,bigint,text,jsonb)', 'EXECUTE'),
+  'Anonymous users cannot finalize Xendit payments'
+);
+select extensions.ok(
+  not has_function_privilege('authenticated', 'public.finalize_xendit_payment(text,text,uuid,text,text,text,bigint,text,jsonb)', 'EXECUTE'),
+  'Authenticated users cannot finalize Xendit payments'
+);
+select extensions.ok(
+  has_function_privilege('service_role', 'public.finalize_xendit_payment(text,text,uuid,text,text,text,bigint,text,jsonb)', 'EXECUTE'),
+  'Only the service role can invoke Xendit payment finalization'
+);
+select extensions.ok(
+  to_regclass('public.payments_one_active_xendit_attempt_per_order') is not null,
+  'An order cannot have multiple active or captured Xendit payment attempts'
 );
 
 select * from extensions.finish();
