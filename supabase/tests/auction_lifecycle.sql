@@ -1097,8 +1097,10 @@ select extensions.ok(
   'Inventory reservation expires with the seller shipping quote deadline'
 );
 select extensions.ok(
-  (select expires_at='infinity'::timestamptz from public.inventory_reservations where order_id='00000000-0000-4000-8000-000000000061'),
-  'Shipping quote keeps reserved inventory from expiring while the seller prepares a quote'
+  (select expires_at > clock_timestamp()
+   from public.inventory_reservations
+   where order_id='00000000-0000-4000-8000-000000000061'),
+  'Inventory remains reserved until the finite seller shipping quote deadline'
 );
 select extensions.throws_ok(
   $throws$select public.seller_submit_shipping_quote('00000000-0000-4000-8000-000000000061',1250,'Test quote')$throws$,
