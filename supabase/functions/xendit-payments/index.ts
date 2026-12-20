@@ -30,13 +30,12 @@ function basicAuth(secret: string) {
 }
 
 async function xenditRequest(path: string, secret: string, init: RequestInit = {}) {
+  const headers = new Headers(init.headers);
+  headers.set("Authorization", basicAuth(secret));
+  headers.set("Content-Type", "application/json");
   const response = await fetch(`https://api.xendit.co${path}`, {
     ...init,
-    headers: {
-      Authorization: basicAuth(secret),
-      "Content-Type": "application/json",
-      ...(init.headers ?? {}),
-    },
+    headers,
   });
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
