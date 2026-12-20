@@ -4,7 +4,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(137);
+select extensions.plan(141);
 
 -- Isolated users and category for the transaction tests.
 insert into auth.users (
@@ -841,6 +841,26 @@ select extensions.ok(
   exists (
     select 1 from public.notifications
     where user_id='00000000-0000-4000-8000-000000000011'
+      and type='NEW_BID'
+      and metadata->>'auction_id'='00000000-0000-4000-8000-000000000043'
+      and action_url='/seller/listings/00000000-0000-4000-8000-000000000034'
+  ),
+  'Seller new-bid notification opens the seller listing workspace'
+);
+select extensions.ok(
+  exists (
+    select 1 from public.notifications
+    where user_id='00000000-0000-4000-8000-000000000012'
+      and type='OUTBID'
+      and metadata->>'auction_id'='00000000-0000-4000-8000-000000000043'
+      and action_url='/auctions/successor-invitation-test-item'
+  ),
+  'Outbid notification opens the public auction by listing slug'
+);
+select extensions.ok(
+  exists (
+    select 1 from public.notifications
+    where user_id='00000000-0000-4000-8000-000000000011'
       and type='NEW_OFFER'
       and metadata->>'offer_id'='00000000-0000-4000-8000-000000000075'
   ),
@@ -1329,6 +1349,21 @@ select extensions.ok(
       and status='PENDING_PAYMENT'
   ),
   'Auction winner receives a pending-payment order'
+);
+
+select extensions.ok(
+  exists (
+    select 1 from pg_publication_tables
+    where pubname='supabase_realtime' and schemaname='public' and tablename='auctions'
+  ),
+  'Auction rows are published for live price and status updates'
+);
+select extensions.ok(
+  exists (
+    select 1 from pg_publication_tables
+    where pubname='supabase_realtime' and schemaname='public' and tablename='bids'
+  ),
+  'Bid rows are published for seller bid activity updates'
 );
 
 select * from extensions.finish();
