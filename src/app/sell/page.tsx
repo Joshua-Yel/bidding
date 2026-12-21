@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/supabase/server";
+import { PageHeader } from "@/components/ui";
 
 async function SellOptions() {
   const user = await getCurrentUser();
@@ -12,7 +13,7 @@ async function SellOptions() {
 
 export default function SellPage() {
   return <main className="page-shell">
-    <div className="page-heading"><span className="eyebrow">SELL ON THE MARKETPLACE</span><h1>List something for sale.</h1><p>Choose the format that works for your item.</p></div>
+    <PageHeader eyebrow="Sell on the marketplace" title="List something for sale." description="Choose the format that works for your item."/>
     <Suspense fallback={<div className="sell-options" aria-busy="true"><article className="empty-state">Checking your seller session…</article><article className="empty-state">Loading listing options…</article></div>}><SellOptions/></Suspense>
     <p className="notice">Seller listing creation and verification are being connected to the Supabase database. Payment and payout features will be enabled only after a provider is selected.</p>
   </main>;
