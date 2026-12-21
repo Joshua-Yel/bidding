@@ -10,8 +10,8 @@ export function ReportActionsMenu({ listingId, sellerId }: { listingId: string; 
   <DropdownMenu.Trigger asChild><button type="button" className="report-menu-trigger"><Flag size={14}/>Report</button></DropdownMenu.Trigger>
   <DropdownMenu.Content align="end" className="report-menu-content">
    <div className="report-menu-label">Report an issue</div>
-   <ReportButton targetType="LISTING" targetId={listingId} label="Report listing" onTrigger={()=>setOpen(false)}/>
-   {sellerId && <ReportButton targetType="USER" targetId={sellerId} label="Report seller" onTrigger={()=>setOpen(false)}/>}
+   <ReportButton targetType="LISTING" targetId={listingId} label="Report listing"}/>
+   {sellerId && <ReportButton targetType="USER" targetId={sellerId} label="Report seller"}/>}
   </DropdownMenu.Content>
  </DropdownMenu.Root>;
 }
