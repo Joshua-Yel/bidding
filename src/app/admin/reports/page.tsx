@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { StatusPill } from "@/components/ui";
 
 type ReportRow = {
   id: string; reporter_id: string; target_type: string; target_id: string;

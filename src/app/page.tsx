@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, Clock3, ShieldCheck, Tag, TrendingUp, Gavel, CheckCircle2 } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Clock3, TrendingUp, Gavel } from "lucide-react";
 import { categories } from "@/lib/demo-data";
 import { productPhotos } from "@/data/mockListings";
 import { mockListings } from "@/data/mockListings";
 import { AuctionCard } from "@/components/auction-card";
+import { ResilientImage } from "@/components/resilient-image";
 
 const featured = mockListings.find((item) => item.slug === "vintage-seiko-5-automatic-diver")!;
 const categoryVisuals = [
@@ -28,17 +29,15 @@ export default function HomePage() {
           <h1>Find it. Bid on it. Win it.</h1>
           <p className="hero-ticker">LIVE AUCTIONS <b>·</b> FIXED-PRICE FINDS <b>·</b> SELLER-TO-BUYER OFFERS <b>·</b> PHILIPPINES-WIDE</p>
           <div className="hero-quick-filters" aria-label="Quick filters">
-            <Link href="/auctions?ending=1h"><Clock3 size={13}/> Ending in &lt; 1 Hour</Link>
+            <Link href="/auctions?ending=1h"><Clock3 size={13}/> Ending soon</Link>
             <Link href="/browse?maxPrice=2000">Under ₱2,000</Link>
-            <Link href="/auctions?reserve=none">No Reserve</Link>
-            <Link href="/browse?seller=verified"><CheckCircle2 size={13}/> Verified Sellers</Link>
           </div>
         </div>
       </div>
       <article className="hot-auction-card hot-auction-horizontal lg:col-span-5">
         <div className="hot-auction-heading"><span>FEATURED HOT AUCTION</span><span className="hot-live-dot"><i/> LIVE</span></div>
         <div className="hot-auction-horizontal-body">
-          <Link href={`/auctions/${featured.slug}`} className="hot-auction-image"><img src={featured.image} alt={featured.title} className="absolute inset-0 h-full w-full object-cover" loading="eager" fetchPriority="high"/></Link>
+          <Link href={`/auctions/${featured.slug}`} className="hot-auction-image"><ResilientImage src={featured.image} alt={featured.title} fill sizes="(max-width: 1024px) 100vw, 40vw" className="object-cover" loading="eager" priority/></Link>
           <div className="hot-auction-body">
             <div className="hot-auction-meta">PRE-OWNED <span>·</span> MARIKINA</div>
             <Link href={`/auctions/${featured.slug}`} className="hot-auction-title">Vintage Seiko 5 Automatic Diver</Link>
@@ -53,7 +52,7 @@ export default function HomePage() {
       <div className="category-rail-label"><span>SHOP BY</span><strong>Category</strong></div>
       <nav className="category-pills category-tiles" aria-label="Shop by category">
         {categories.slice(0,7).map((category) => { const visual=categoryVisuals.find((item)=>item.slug===category.slug); return <Link href={`/category/${category.slug}`} key={category.slug}>
-          <span className="category-tile-image">{visual && <img src={visual.image} alt="" className="absolute inset-0 h-full w-full object-cover" loading="lazy"/>}</span><strong>{category.name}</strong><small>{category.count}</small>
+          <span className="category-tile-image">{visual && <ResilientImage src={visual.image} alt="" fill sizes="100px" className="object-cover" loading="lazy" fallbackSrc={category.slug === "fashion" ? "https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=600&q=80" : undefined}/>}</span><strong>{category.name}</strong><small>{category.count}</small>
         </Link>;})}
       </nav><Link href="/browse" className="category-all">All categories <ArrowRight size={15}/></Link>
     </div></section>

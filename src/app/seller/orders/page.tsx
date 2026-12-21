@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { Price, StatusPill, PageHeader } from "@/components/ui";
 
 type ShipmentRow = {
   id: string;
@@ -216,11 +217,7 @@ export default function SellerOrders() {
 
   return (
     <main className="page-shell">
-      <div className="page-heading">
-        <span className="eyebrow">SELLER WORKSPACE</span>
-        <h1>Orders</h1>
-        <p>Manage paid orders, shipping, pickup and unpaid auction outcomes.</p>
-      </div>
+      <PageHeader eyebrow="Seller workspace" title="Orders" description="Manage paid orders, shipping, pickup and unpaid auction outcomes."/>
       {rows.length ? (
         <div className="seller-list">
           {rows.map((row) => {

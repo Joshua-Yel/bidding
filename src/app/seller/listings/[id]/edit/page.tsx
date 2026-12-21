@@ -3,6 +3,7 @@ import {useEffect,useState} from "react";
 import {useParams,useRouter} from "next/navigation";
 import Link from "next/link";
 import {createClient} from "@/lib/supabase/client";
+import { PageHeader } from "@/components/ui";
 export default function EditSellerListing(){
  const params=useParams<{id:string}>(),router=useRouter();
  const [form,setForm]=useState({title:"",description:"",condition:"USED",location_city:"",shipping_details:""});
@@ -12,7 +13,7 @@ export default function EditSellerListing(){
  async function submit(e:React.FormEvent){e.preventDefault();setBusy(true);const {error}=await createClient().from("listings").update(form).eq("id",params.id);setBusy(false);if(error)setMessage(error.message);else router.push("/seller");}
  async function submitDraft(){setBusy(true);const {error}=await createClient().rpc("seller_submit_draft",{p_listing_id:params.id});setBusy(false);if(error)setMessage(error.message);else router.push("/seller");}
  const input="mt-2 w-full rounded-lg border border-slate-200 px-3 py-3 text-sm outline-none focus:border-orange-500";
- return <main className="page-shell max-w-3xl pb-16"><div className="page-heading"><span className="eyebrow">SELLER WORKSPACE</span><h1>Edit listing</h1><p>Update your draft or listing currently awaiting review.</p></div>{loading?<p className="py-12 text-sm text-slate-500">Loading listing…</p>:<form onSubmit={submit} className="mt-6 space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+ return <main className="page-shell max-w-3xl pb-16"><PageHeader eyebrow="Seller workspace" title="Edit listing" description="Update your draft or listing currently awaiting review."/>{loading?<p className="py-12 text-sm text-slate-500">Loading listing…</p>:<form onSubmit={submit} className="mt-6 space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
   <label className="block text-sm font-semibold">Title<input required minLength={8} maxLength={140} className={input} value={form.title} onChange={e=>update("title",e.target.value)}/></label>
   <label className="block text-sm font-semibold">Description<textarea required minLength={20} maxLength={10000} rows={6} className={input} value={form.description} onChange={e=>update("description",e.target.value)}/></label>
   <label className="block text-sm font-semibold">Condition<select className={input} value={form.condition} onChange={e=>update("condition",e.target.value)}><option value="NEW">New</option><option value="LIKE_NEW">Like new</option><option value="USED">Used</option><option value="FOR_PARTS">For parts / not working</option></select></label>

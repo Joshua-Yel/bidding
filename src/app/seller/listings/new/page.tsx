@@ -3,6 +3,7 @@ import {useEffect,useRef,useState} from "react";
 import {useRouter} from "next/navigation";
 import {createClient} from "@/lib/supabase/client";
 import {UploadCloud,X,Star,ImagePlus,Gavel,Tag,MapPin,CheckCircle2,AlertCircle} from "lucide-react";
+import { PageHeader } from "@/components/ui";
 
 type Category={id:string;name:string};
 type Photo={file:File;url:string};
@@ -51,7 +52,7 @@ export default function NewListingPage(){
   finally{setBusy(false);}
  }
  return <main className="page-shell pb-16">
-  <div className="page-heading mb-7"><span className="eyebrow">SELLER WORKSPACE</span><h1>Create a listing</h1><p>Build a clear, trustworthy listing. Submissions are reviewed before they go live.</p></div>
+  <PageHeader eyebrow="Seller workspace" title="Create a listing" description="Build a clear, trustworthy listing. Submissions are reviewed before they go live."/>
   <form onSubmit={e=>{e.preventDefault();void save(false);}} className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
    <div className="space-y-5 lg:col-span-8">
     <section className={card}>

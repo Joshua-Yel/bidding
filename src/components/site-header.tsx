@@ -3,14 +3,14 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search, Menu, X, Gavel, UserRound, Heart, Store, MessageCircle, ChevronDown, LogOut, Package, Bell, ShieldCheck } from "lucide-react";
+import { Search, Menu, Gavel, UserRound, Heart, Store, MessageCircle, ChevronDown, LogOut, Package, Bell, ShieldCheck, LayoutDashboard, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { Dialog, DropdownMenu } from "@/components/ui";
 
 type HeaderUser = { id: string; email?: string; name?: string; isAdmin?: boolean };
 
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
-  const [accountOpen, setAccountOpen] = useState(false);
   const [user, setUser] = useState<HeaderUser | null>(null);
   const [unread, setUnread] = useState(0);
   const router = useRouter();
@@ -19,7 +19,6 @@ export function SiteHeader() {
     let alive = true;
     let authSubscription: { unsubscribe: () => void } | undefined;
     let channel: ReturnType<ReturnType<typeof createClient>["channel"]> | undefined;
-
     try {
       const supabase = createClient();
       async function loadUnread(userId: string) {
@@ -55,7 +54,6 @@ export function SiteHeader() {
     await supabase.auth.signOut();
     setUser(null);
     setUnread(0);
-    setAccountOpen(false);
     setOpen(false);
     router.replace("/");
   }
@@ -71,29 +69,49 @@ export function SiteHeader() {
 
   return <header className="site-header">
     <div className="header-main page-shell">
-      <Link href="/" className="wordmark" aria-label="Marketplace home"><span className="wordmark-mark"><Gavel size={19} strokeWidth={2}/></span><span>BID<span className="wordmark-period">.</span></span></Link>
-      <form className="header-search" onSubmit={search}><Search size={18}/><input name="q" placeholder="Search products, brands and categories" aria-label="Search marketplace"/><button type="submit">Search</button></form>
+      <Link href="/" className="wordmark" aria-label="BID. marketplace home"><span>BID<span className="wordmark-period">.</span></span></Link>
+      <form className="header-search" onSubmit={search}><Search size={17}/><input name="q" placeholder="Search products, brands and categories" aria-label="Search marketplace"/><button type="submit">Search</button></form>
       <nav className="header-actions" aria-label="Main navigation">
-        <Link href="/watchlist"><Heart size={17}/> <span>Watchlist</span></Link>
-        <Link href="/messages"><MessageCircle size={17}/> <span>Messages</span></Link>
-        {user && <Link className="notification-link" href="/notifications" aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}><Bell size={17}/><span>Notifications</span>{unread > 0 && <b className="notification-count">{unread > 99 ? "99+" : unread}</b>}</Link>}
-        {user ? <div className="account-menu-wrap">
-          <button className="account-menu-trigger" type="button" onClick={() => setAccountOpen(!accountOpen)} aria-expanded={accountOpen}><span className="account-avatar">{initial}</span><span className="account-trigger-label">{displayName}</span><ChevronDown size={14}/></button>
-          {accountOpen && <div className="account-dropdown">
+        <Link href="/watchlist"><Heart size={17}/><span>Watchlist</span></Link>
+        <Link href="/messages"><MessageCircle size={17}/><span>Messages</span></Link>
+        <Link className="notification-link" href="/notifications" aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}><Bell size={17}/><span>Notifications</span>{unread > 0 && <b className="notification-count">{unread > 99 ? "99+" : unread}</b>}</Link>
+        {user ? <DropdownMenu.Root>
+          <DropdownMenu.Trigger asChild><button className="account-menu-trigger" type="button"><span className="account-avatar">{initial}</span><span className="account-trigger-label">{displayName}</span><ChevronDown size={14}/></button></DropdownMenu.Trigger>
+          <DropdownMenu.Content align="end" className="account-dropdown">
             <div className="account-dropdown-user"><strong>{displayName}</strong><small>{user.email}</small></div>
-            <Link href="/account" onClick={() => setAccountOpen(false)}><UserRound size={15}/> Account overview</Link>
-            <Link href="/account/bids" onClick={() => setAccountOpen(false)}><Gavel size={15}/> My Bids</Link>
-            <Link href="/account/orders" onClick={() => setAccountOpen(false)}><Package size={15}/> Orders</Link>
-            <Link href="/seller" onClick={() => setAccountOpen(false)}><Store size={15}/> Seller Workspace</Link>
-            {user.isAdmin && <Link href="/admin/reports" onClick={() => setAccountOpen(false)}><ShieldCheck size={15}/> Admin reports</Link>}
-            <button type="button" onClick={signOut}><LogOut size={15}/> Sign out</button>
-          </div>}
-        </div> : <Link href="/login" className="account-link"><UserRound size={17}/> <span>Sign in</span></Link>}
-        <Link href="/sell" className="sell-header-link"><Store size={16}/> <span>+ Sell</span></Link>
+            <DropdownMenu.Item asChild><Link href="/account"><UserRound size={15}/>Account overview</Link></DropdownMenu.Item>
+            <DropdownMenu.Item asChild><Link href="/account/bids"><Gavel size={15}/>My bids</Link></DropdownMenu.Item>
+            <DropdownMenu.Item asChild><Link href="/account/orders"><Package size={15}/>Orders</Link></DropdownMenu.Item>
+            <DropdownMenu.Item asChild><Link href="/seller"><Store size={15}/>Seller workspace</Link></DropdownMenu.Item>
+            {user.isAdmin && <><DropdownMenu.Separator className="ui-menu-separator"/><DropdownMenu.Item asChild><Link href="/admin/listings"><LayoutDashboard size={15}/>Admin listings</Link></DropdownMenu.Item><DropdownMenu.Item asChild><Link href="/admin/reports"><ShieldCheck size={15}/>Admin reports</Link></DropdownMenu.Item></>}
+            <DropdownMenu.Separator className="ui-menu-separator"/>
+            <DropdownMenu.Item onSelect={(event) => { event.preventDefault(); void signOut(); }}><LogOut size={15}/>Sign out</DropdownMenu.Item>
+          </DropdownMenu.Content>
+        </DropdownMenu.Root> : <Link href="/login" className="account-link"><UserRound size={17}/><span>Sign in</span></Link>}
+        <Link href="/sell" className="sell-header-link"><Store size={16}/><span>Sell</span></Link>
       </nav>
-      <button className="mobile-menu" onClick={() => setOpen(!open)} aria-label={open ? "Close menu" : "Open menu"}>{open ? <X/> : <Menu/>}</button>
+      <Dialog.Root open={open} onOpenChange={setOpen}>
+        <Dialog.Trigger asChild><button className="mobile-menu" type="button" aria-label="Open navigation"><Menu size={21}/></button></Dialog.Trigger>
+        <Dialog.Content className="mobile-navigation">
+          <div className="mobile-navigation-head"><Link href="/" className="wordmark" onClick={() => setOpen(false)}>BID<span className="wordmark-period">.</span></Link><Dialog.Close asChild><button className="mobile-navigation-close" aria-label="Close navigation"><X size={20}/></button></Dialog.Close></div>
+          <Dialog.Title className="sr-only">Marketplace navigation</Dialog.Title>
+          <nav aria-label="Mobile navigation">
+            <Dialog.Close asChild><Link href="/browse">Browse</Link></Dialog.Close>
+            <Dialog.Close asChild><Link href="/auctions">Auctions</Link></Dialog.Close>
+            <Dialog.Close asChild><Link href="/watchlist">Watchlist</Link></Dialog.Close>
+            <Dialog.Close asChild><Link href="/messages">Messages</Link></Dialog.Close>
+            <Dialog.Close asChild><Link href="/notifications">Notifications{unread > 0 ? ` (${unread})` : ""}</Link></Dialog.Close>
+            <Dialog.Close asChild><Link href="/sell" className="mobile-sell-link">Sell</Link></Dialog.Close>
+            {user ? <>
+              <Dialog.Close asChild><Link href="/seller">Seller workspace</Link></Dialog.Close>
+              <Dialog.Close asChild><Link href="/account">Account</Link></Dialog.Close>
+              {user.isAdmin && <><Dialog.Close asChild><Link href="/admin/listings">Admin listings</Link></Dialog.Close><Dialog.Close asChild><Link href="/admin/reports">Admin reports</Link></Dialog.Close></>}
+              <button type="button" className="mobile-signout" onClick={() => void signOut()}><LogOut size={15}/>Sign out</button>
+            </> : <Dialog.Close asChild><Link href="/login">Sign in</Link></Dialog.Close>}
+          </nav>
+        </Dialog.Content>
+      </Dialog.Root>
     </div>
-    <div className="category-bar"><nav className="page-shell category-nav"><Link href="/browse">Browse all</Link><Link href="/auctions">Auctions</Link><Link href="/auctions?sort=ending">Ending soon</Link><Link href="/browse?type=fixed">Buy now</Link><Link href="/how-it-works">How bidding works</Link></nav></div>
-    {open && <nav className="mobile-drawer"><Link href="/browse" onClick={()=>setOpen(false)}>Browse all</Link><Link href="/auctions" onClick={()=>setOpen(false)}>Auctions</Link><Link href="/watchlist" onClick={()=>setOpen(false)}>Watchlist</Link><Link href="/messages" onClick={()=>setOpen(false)}>Messages</Link>{user && <Link href="/notifications" onClick={()=>setOpen(false)}>Notifications{unread > 0 ? ` (${unread})` : ""}</Link>}<Link href="/sell" onClick={()=>setOpen(false)}>+ Sell an item</Link>{user ? <>{user.isAdmin && <Link href="/admin/reports" onClick={()=>setOpen(false)}>Admin reports</Link>}<Link href="/account" onClick={()=>setOpen(false)}>My account</Link><button type="button" onClick={signOut}>Sign out</button></> : <Link href="/login" onClick={()=>setOpen(false)}>Sign in</Link>}</nav>}
+    <div className="category-bar"><nav className="page-shell category-nav" aria-label="Categories"><Link href="/browse">Browse all</Link><Link href="/auctions">Auctions</Link><Link href="/auctions?sort=ending">Ending soon</Link><Link href="/browse?type=fixed">Buy now</Link><Link href="/how-it-works">How bidding works</Link></nav></div>
   </header>;
 }
