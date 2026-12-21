@@ -29,10 +29,8 @@ export default function HomePage() {
           <h1>Find it. Bid on it. Win it.</h1>
           <p className="hero-ticker">LIVE AUCTIONS <b>·</b> FIXED-PRICE FINDS <b>·</b> SELLER-TO-BUYER OFFERS <b>·</b> PHILIPPINES-WIDE</p>
           <div className="hero-quick-filters" aria-label="Quick filters">
-            <Link href="/auctions?ending=1h"><Clock3 size={13}/> Ending in &lt; 1 Hour</Link>
+            <Link href="/auctions?ending=1h"><Clock3 size={13}/> Ending soon</Link>
             <Link href="/browse?maxPrice=2000">Under ₱2,000</Link>
-            <Link href="/auctions?reserve=none">No Reserve</Link>
-            <Link href="/browse?seller=verified"><CheckCircle2 size={13}/> Verified Sellers</Link>
           </div>
         </div>
       </div>
@@ -54,7 +52,7 @@ export default function HomePage() {
       <div className="category-rail-label"><span>SHOP BY</span><strong>Category</strong></div>
       <nav className="category-pills category-tiles" aria-label="Shop by category">
         {categories.slice(0,7).map((category) => { const visual=categoryVisuals.find((item)=>item.slug===category.slug); return <Link href={`/category/${category.slug}`} key={category.slug}>
-          <span className="category-tile-image">{visual && <img src={visual.image} alt="" className="absolute inset-0 h-full w-full object-cover" loading="lazy"/>}</span><strong>{category.name}</strong><small>{category.count}</small>
+          <span className="category-tile-image">{visual && <ResilientImage src={visual.image} alt="" fill sizes="100px" className="object-cover" loading="lazy" fallbackSrc={category.slug === "fashion" ? "https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=600&q=80" : undefined}/>}</span><strong>{category.name}</strong><small>{category.count}</small>
         </Link>;})}
       </nav><Link href="/browse" className="category-all">All categories <ArrowRight size={15}/></Link>
     </div></section>
