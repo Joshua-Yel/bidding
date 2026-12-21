@@ -8,6 +8,7 @@
 - Added BID. colour tokens in Tailwind `@theme`, including accessible muted text and danger/info pairs.
 - Switched the app shell to Inter via `next/font/google`; removed the CSS Google Fonts import and legacy serif/Plus Jakarta font declarations.
 - Mapped legacy stylesheet hex colours to the design tokens; all colour literals outside the `@theme` definitions have been removed from `globals.css`.
+- Darkened muted text to `#626A78` after measuring the original `#6B7280` at 4.43:1 on the canvas; the replacement measures 5.00:1.
 - Added the initial shared primitive set in `src/components/ui` and documented usage in `docs/DESIGN.md`.
 - Legacy page-specific CSS remains in place while remaining routes are migrated; the stylesheet is not yet at its final minimal form.
 
