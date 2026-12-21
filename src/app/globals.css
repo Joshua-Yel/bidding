@@ -269,7 +269,6 @@ button,input,select,textarea{font-family:inherit}
  .category-bar{display:block;border-top:1px solid var(--border-default)}
  .category-nav{height:36px;gap:20px;overflow-x:auto;white-space:nowrap;scrollbar-width:none;font-size:10px}
  .category-nav::-webkit-scrollbar{display:none}
- .header-actions{display:none}
  .mobile-menu{display:grid}
  .mobile-drawer{top:60px;z-index:30}
  .market-hero{grid-template-columns:1fr;gap:12px;padding-top:14px;padding-bottom:14px}
