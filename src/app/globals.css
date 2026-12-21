@@ -694,3 +694,42 @@ body>div{min-height:100vh}
 .ui-spin{animation:ui-spin 1s linear infinite}@keyframes ui-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 @media(max-width:700px){.ui-page-header{align-items:flex-start;flex-direction:column}.ui-page-actions{width:100%}}
+
+
+/* Navigation and shell */
+.header-main{height:64px;gap:24px}
+.wordmark{gap:0;font-size:25px;letter-spacing:-1.4px}
+.wordmark-period{color:var(--color-brand)}
+.account-menu-trigger{display:inline-flex;align-items:center;gap:8px;max-width:210px;border:0;background:transparent;color:var(--color-ink);font-size:12px;font-weight:650;cursor:pointer}
+.account-avatar{display:grid;place-items:center;width:29px;height:29px;border-radius:50%;background:var(--color-subtle);color:var(--color-ink);font-size:12px;font-weight:800}
+.account-trigger-label{max-width:115px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.account-dropdown{min-width:225px;padding:7px}
+.account-dropdown-user{display:grid;gap:3px;padding:9px 10px 12px;border-bottom:1px solid var(--color-border);margin-bottom:5px}
+.account-dropdown-user strong{font-size:12px}.account-dropdown-user small{font-size:11px;color:var(--color-ink-2)}
+.account-dropdown a,.account-dropdown button{display:flex;align-items:center;gap:9px;width:100%;padding:9px 10px;border:0;border-radius:5px;background:transparent;text-align:left;font-size:12px;color:var(--color-ink);cursor:pointer}
+.account-dropdown a:hover,.account-dropdown button:hover{background:var(--color-subtle)}
+.ui-menu-separator{height:1px;background:var(--color-border);margin:5px 2px}
+.notification-link{position:relative}
+.notification-count{display:grid;place-items:center;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--color-brand);color:#fff;font-size:9px;font-weight:800}
+.mobile-navigation{position:fixed;left:auto;right:0;top:0;bottom:0;transform:none;width:min(360px,calc(100% - 24px));max-height:100dvh;height:100dvh;border-radius:0;border-block:0;border-right:0;padding:20px 18px;overflow-y:auto}
+.mobile-navigation-head{display:flex;align-items:center;justify-content:space-between;padding-bottom:18px;border-bottom:1px solid var(--color-border)}
+.mobile-navigation-close{display:grid;place-items:center;width:36px;height:36px;border:1px solid var(--color-border);border-radius:6px;background:#fff}
+.mobile-navigation nav{display:grid;gap:3px;padding-top:12px}
+.mobile-navigation nav a,.mobile-signout{display:flex;align-items:center;min-height:43px;padding:9px 10px;border-radius:6px;font-size:14px;font-weight:650}
+.mobile-navigation nav a:hover,.mobile-signout:hover{background:var(--color-subtle)}
+.mobile-navigation .mobile-sell-link{background:var(--color-brand);color:#fff;margin-block:6px}
+.mobile-signout{gap:8px;border:0;background:transparent;text-align:left}
+.footer-inner{display:grid;grid-template-columns:1.3fr repeat(4,minmax(100px,1fr));align-items:start;gap:28px}
+.footer-brand{display:grid;justify-items:start;gap:6px}
+.footer-brand p{margin:0;color:#B4BAC4;font-size:12px}
+.footer-region{color:#AEB4BE;font-size:11px;margin-top:10px}
+.footer-column{display:grid;align-content:start;gap:9px;color:#D4D7DE;font-size:12px}
+.footer-column strong{color:#fff;font-size:12px;margin-bottom:3px}
+.footer-column a:hover{color:#fff}
+.ui-error-page{min-height:55vh;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding-block:64px}
+.ui-error-icon{display:grid;place-items:center;width:52px;height:52px;margin-bottom:18px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-surface);color:var(--color-brand)}
+.ui-error-page h1{font-size:clamp(28px,4vw,40px);font-weight:850;letter-spacing:-1.2px;margin:7px 0}
+.ui-error-page p{max-width:58ch;color:var(--color-ink-2);font-size:14px}
+.ui-error-page>div{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}
+.ui-detail-skeleton{display:grid;grid-template-columns:1.1fr .9fr;gap:28px;margin-block:24px}
+@media(max-width:700px){.header-main{height:60px}.footer-inner{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}.footer-brand{grid-column:1/-1}.ui-detail-skeleton{grid-template-columns:1fr}.account-trigger-label{display:none}}
