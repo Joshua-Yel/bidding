@@ -92,8 +92,8 @@ export default function NotificationsPage() {
           <p>{row.body}</p>
           <time dateTime={row.created_at}>{timeLabel(row.created_at)}</time>
           <div className="notification-actions">
-            <Link href={row.action_url?.startsWith("/") ? row.action_url : "/account"} onClick={() => { if (!row.read_at) void markRead(row.id); }}>View details</Link>
-            {!row.read_at && <button type="button" onClick={() => void markRead(row.id)}>Mark as read</button>}
+            <Link className="ui-button ui-button-dark ui-button-sm" href={row.action_url?.startsWith("/") ? row.action_url : "/account"} onClick={() => { if (!row.read_at) void markRead(row.id); }}>View details</Link>
+            {!row.read_at && <button className="notification-mark-read" type="button" onClick={() => void markRead(row.id)}>Mark as read</button>}
           </div>
         </div>
       </article>)}
