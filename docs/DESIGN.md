@@ -16,7 +16,7 @@ Tokens are defined in `src/app/globals.css` under Tailwind's `@theme` directive.
 | `border` | `#E2E5EB` | 1px separators and control borders |
 | `ink` | `#111318` | Primary text |
 | `ink-2` | `#4B5563` | Secondary text |
-| `ink-3` | `#6B7280` | Muted text (verify contrast before using for body copy) |
+| `ink-3` | `#626A78` | Muted text (5.00:1 against canvas) |
 | `brand` | `#D9381E` | Brand accent and focus ring |
 | `brand-hover` | `#B92C16` | Brand hover state |
 | `action` | `#181A20` | Dark primary actions |
