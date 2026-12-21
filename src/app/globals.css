@@ -747,3 +747,12 @@ body>div{min-height:100vh}
 .policy-copy{max-width:68ch;padding-bottom:0}.policy-copy section{scroll-margin-top:88px}.policy-copy section+section{margin-top:26px}
 .auth-card .ui-field{margin-top:15px}.auth-submit{width:100%;margin-top:19px}
 @media(max-width:760px){.help-layout{grid-template-columns:1fr;gap:14px}.section-anchor-nav{position:static;display:flex;overflow-x:auto;white-space:nowrap}.section-anchor-nav a{flex:0 0 auto}.auction-results-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr))}}
+
+
+/* Final token overrides for legacy route surfaces during migration */
+body{font-family:var(--font-inter),ui-sans-serif,system-ui,sans-serif}
+:root{--text-muted:var(--color-ink-3);--muted:var(--color-ink-3);--line:var(--color-border);--paper:var(--color-canvas);--surface:var(--color-surface);--accent:var(--color-brand);--accent-dark:var(--color-brand-hover);--soft:var(--color-subtle)}
+.listing-card,.filters,.auth-card,.listing-form section,.sell-options article,.how-step,.account-grid a,.seller-list>div,.conversation-panel,.question-card,.price-panel,.empty-state,.moderation-card,.notification-item{box-shadow:none!important}
+.ui-dialog-content,.ui-toast{box-shadow:none}
+.ui-skeleton{background:#ECEEF2;animation:ui-pulse 1.4s ease-in-out infinite}
+@keyframes ui-pulse{50%{opacity:.55}}
