@@ -57,7 +57,7 @@
 /* BID. marketplace system — cool neutrals, compact utility, high-contrast actions */
 :root{
   --bg-canvas:var(--color-canvas);
-  --bg-surface:var(--color-surface)FFF;
+  --bg-surface:var(--color-surface);
   --bg-subtle:var(--color-subtle);
   --border-default:var(--color-border);
   --text-primary:var(--color-ink);
@@ -69,7 +69,7 @@
   --status-success:var(--color-success);
   --status-success-soft:var(--color-success-soft);
   --status-warning:var(--color-warning);
-  --status-warning-soft:var(--color-surface)5E6;
+  --status-warning-soft:var(--color-warning-soft);
   --ink:var(--text-primary);
   --muted:var(--text-muted);
   --line:var(--border-default);
@@ -115,7 +115,7 @@ button,input,select,textarea{font-family:inherit}
 .market-home{background:var(--bg-canvas)}
 .market-hero{display:grid;grid-template-columns:minmax(0,1.02fr) minmax(390px,.98fr);gap:28px;padding-top:26px;padding-bottom:25px;align-items:stretch}
 .market-hero-copy{background:var(--action-dark);color:var(--color-surface);border-radius:10px;padding:32px 34px 24px;display:flex;flex-direction:column;justify-content:center;min-height:320px;position:relative;overflow:hidden}
-.market-hero-copy:after{content:"";position:absolute;width:220px;height:220px;border:1px solid var(--color-surface)fff12;border-radius:50%;right:-95px;top:-100px;box-shadow:none;pointer-events:none}
+.market-hero-copy:after{content:"";position:absolute;width:220px;height:220px;border:1px solid color-mix(in srgb,var(--color-surface) 7%,transparent);border-radius:50%;right:-95px;top:-100px;box-shadow:none;pointer-events:none}
 .hero-kicker{display:flex;align-items:center;gap:8px;color:var(--color-border);font-size:10px;font-weight:800;letter-spacing:1px}
 .live-dot{display:inline-block;width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:var(--brand-primary)}
 .market-hero h1{font-size:clamp(34px,4vw,48px);line-height:1.02;letter-spacing:-1.8px;font-weight:850;margin:22px 0 12px}
@@ -125,7 +125,7 @@ button,input,select,textarea{font-family:inherit}
 .market-hero-actions .button{height:42px;padding-inline:16px}
 .sell-link{display:inline-flex;align-items:center;gap:7px;color:var(--color-surface);font-size:12px;font-weight:700}
 .sell-link:hover{color:var(--color-brand)}
-.market-trust-row{display:flex;gap:17px;flex-wrap:wrap;margin-top:26px;padding-top:16px;border-top:1px solid var(--color-surface)fff20;color:var(--color-border);font-size:10px;font-weight:600}
+.market-trust-row{display:flex;gap:17px;flex-wrap:wrap;margin-top:26px;padding-top:16px;border-top:1px solid color-mix(in srgb,var(--color-surface) 12%,transparent);color:var(--color-border);font-size:10px;font-weight:600}
 .market-trust-row span{display:flex;align-items:center;gap:6px}
 .market-trust-row svg{color:var(--color-surface)}
 .featured-auction{background:var(--color-surface);border:1px solid var(--border-default);border-radius:10px;overflow:hidden;display:grid;grid-template-rows:minmax(0,1fr) auto;min-width:0}
@@ -227,7 +227,7 @@ button,input,select,textarea{font-family:inherit}
 .bid-form button{background:var(--action-dark);border-radius:5px;font-size:12px;font-weight:750}
 .bid-form button:hover{background:var(--color-action)}
 .buy-now-button{height:42px;border-radius:5px;border-color:var(--border-default);font-size:12px}
-.notice{background:var(--color-surface)5E6;border-left-color:var(--status-warning);border-radius:4px;color:var(--color-warning-ink)}
+.notice{background:var(--color-warning-soft);border-left-color:var(--status-warning);border-radius:4px;color:var(--color-warning-ink)}
 .detail-section{border-color:var(--border-default)}
 .detail-section h3,.questions-section h2{font-family:inherit;font-size:14px;font-weight:800}
 .detail-section p,.detail-description{font-size:12px}
@@ -376,15 +376,15 @@ h1,h2,h3,h4,h5,h6{font-family:Inter,ui-sans-serif,system-ui,sans-serif}
 .hot-auction-meta{font-size:9px;font-weight:750;letter-spacing:.35px;color:var(--text-muted)}
 .hot-auction-meta span{padding:0 4px;color:var(--color-border)}
 .hot-auction-title{font-size:14px;font-weight:800;line-height:1.25;color:var(--text-primary)}
-.hot-countdown{align-self:flex-start;display:flex;align-items:center;gap:5px;background:var(--color-surface)0ED;color:var(--brand-primary);border-radius:4px;padding:5px 7px;font-size:10px;font-weight:850;font-variant-numeric:tabular-nums}
+.hot-countdown{align-self:flex-start;display:flex;align-items:center;gap:5px;background:var(--color-brand-soft);color:var(--brand-primary);border-radius:4px;padding:5px 7px;font-size:10px;font-weight:850;font-variant-numeric:tabular-nums}
 .hot-price-row{display:flex;align-items:baseline;gap:9px;margin-top:1px}
 .hot-price-row strong{font-size:25px;line-height:1;font-weight:900;letter-spacing:-.8px;color:var(--text-primary);font-variant-numeric:tabular-nums}
 .hot-price-row span{font-size:10px;color:var(--text-muted);font-weight:650}
 .hot-bid-button{height:37px;width:100%;display:flex;align-items:center;justify-content:center;gap:8px;background:var(--action-dark);color:var(--color-surface);border-radius:5px;font-size:11px;font-weight:800;margin-top:3px}
 .hot-bid-button:hover{background:var(--color-action)}
 .hero-quick-filters{display:flex;flex-wrap:wrap;gap:7px;margin-top:auto;padding-top:17px}
-.hero-quick-filters a{display:inline-flex;align-items:center;gap:5px;min-height:27px;padding:0 9px;border:1px solid var(--color-surface)FFF35;border-radius:999px;color:var(--color-subtle);font-size:9px;font-weight:700;white-space:nowrap}
-.hero-quick-filters a:hover{background:var(--color-surface)FFF18;border-color:var(--color-surface)FFF70}
+.hero-quick-filters a{display:inline-flex;align-items:center;gap:5px;min-height:27px;padding:0 9px;border:1px solid color-mix(in srgb,var(--color-surface) 20%,transparent);border-radius:999px;color:var(--color-subtle);font-size:9px;font-weight:700;white-space:nowrap}
+.hero-quick-filters a:hover{background:color-mix(in srgb,var(--color-surface) 9%,transparent);border-color:color-mix(in srgb,var(--color-surface) 44%,transparent)}
 .market-trust-row{margin-top:19px;padding-top:13px}
 .category-rail-inner{gap:16px;min-height:98px}
 .category-tiles{gap:9px;padding:8px 0}
@@ -477,7 +477,7 @@ body>div{min-height:100vh}
 .hero-ticker{font-size:9px;line-height:1.4;letter-spacing:.45px;color:var(--color-border);font-weight:700;margin:0;white-space:nowrap}
 .hero-ticker b{color:var(--color-brand);padding:0 4px}
 .hero-quick-filters{display:flex;flex-wrap:wrap;gap:7px;margin-top:20px;padding-top:0}
-.hero-quick-filters a{display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:0 10px;border:1px solid var(--color-surface)FFF;background:var(--color-surface);color:var(--color-ink);border-radius:4px;font-size:9px;font-weight:800;white-space:nowrap}
+.hero-quick-filters a{display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:0 10px;border:1px solid var(--color-surface);background:var(--color-surface);color:var(--color-ink);border-radius:4px;font-size:9px;font-weight:800;white-space:nowrap}
 .hero-quick-filters a:hover{background:var(--color-subtle);border-color:var(--color-subtle);color:var(--color-ink)}
 .hot-auction-card.hot-auction-horizontal{grid-column:span 5;max-height:260px;min-height:235px;padding:13px 15px;background:var(--color-surface);border:1px solid var(--border-default);border-radius:9px;display:flex;flex-direction:column;justify-content:flex-start;gap:10px}
 .hot-auction-heading{width:100%;font-size:9px;letter-spacing:.8px}
@@ -486,7 +486,7 @@ body>div{min-height:100vh}
 .hot-auction-horizontal .hot-auction-body{flex:1;min-width:0;gap:7px}
 .hot-auction-horizontal .hot-auction-title{font-size:14px;line-height:1.25;font-weight:850}
 .hot-auction-horizontal .hot-price-row strong{font-size:24px;color:var(--color-brand)}
-.hot-auction-horizontal .hot-countdown{background:var(--color-surface)0ED;color:var(--color-brand);font-size:10px}
+.hot-auction-horizontal .hot-countdown{background:var(--color-brand-soft);color:var(--color-brand);font-size:10px}
 .hot-auction-horizontal .hot-bid-button{width:auto;align-self:flex-start;height:32px;padding:0 14px;margin-top:1px;font-size:10px;border-radius:4px}
 .category-rail-inner{gap:14px}
 .category-tiles{gap:10px}
@@ -646,18 +646,18 @@ body>div{min-height:100vh}
 .report-field span { display: inline; color: var(--color-ink-3); font-weight: 400; }
 .report-field select, .report-field textarea, .report-review-controls textarea, .report-queue-toolbar select { width: 100%; border: 1px solid var(--color-border); border-radius: 9px; padding: 11px 12px; background: var(--color-surface); color: var(--color-ink); font: inherit; }
 .report-field textarea, .report-review-controls textarea { resize: vertical; }
-.report-privacy { font-size: 12px; color: var(--color-ink-3)168; line-height: 1.5; }
+.report-privacy { font-size: 12px; color: var(--color-ink-2); line-height: 1.5; }
 .report-dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
-.report-queue-toolbar { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin: 18px 0; color: var(--color-ink-3)168; font-size: 13px; }
+.report-queue-toolbar { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin: 18px 0; color: var(--color-ink-2); font-size: 13px; }
 .report-queue-toolbar label { display: grid; gap: 6px; font-weight: 600; color: var(--color-ink-2); }
 .report-queue-toolbar select { min-width: 190px; }
 .report-card { display: grid; gap: 10px; }
 .report-card-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .report-card h2 { margin: 0; font-size: 20px; }
-.report-card-meta { margin: 0; color: var(--color-ink-3)168; font-size: 12px; }
+.report-card-meta { margin: 0; color: var(--color-ink-2); font-size: 12px; }
 .report-card-details { margin: 4px 0; padding: 12px; border-radius: 9px; background: var(--color-canvas); color: var(--color-ink-2); font-size: 14px; white-space: pre-wrap; }
 .report-status { border-radius: 99px; padding: 5px 9px; background: var(--color-canvas); color: var(--color-ink-2); font-size: 11px; font-weight: 700; }
-.report-status-reviewing { background: var(--color-surface)1d6; color: var(--color-warning-ink); }
+.report-status-reviewing { background: var(--color-warning-soft); color: var(--color-warning-ink); }
 .report-status-actioned { background: var(--color-success-soft); color: var(--color-success); }
 .report-status-dismissed { background: var(--color-canvas); color: var(--color-ink-2); }
 .report-review-controls { display: grid; gap: 10px; margin-top: 8px; }
