@@ -221,8 +221,8 @@ export default function MyOrders() {
   return (
     <main className="page-shell">
       <div className="page-heading">
-        <span className="eyebrow">BUYER AND SELLER WORKSPACE</span>
-        <h1>Orders</h1>
+        <span className="eyebrow">ACCOUNT</span>
+        <h1>Your orders</h1>
         <p>Track purchases, payments and fulfillment.</p>
       </div>
       {rows.length ? (
