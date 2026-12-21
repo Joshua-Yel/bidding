@@ -45,7 +45,7 @@ export default function InboxPage(){
    const href=row.listing?.slug?(row.listing.listing_type==="FIXED_PRICE"?`/listing/${row.listing.slug}`:`/auctions/${row.listing.slug}`):null;
    return <article className={`conversation-inbox-row ${row.unread?"is-unread":""}`} key={row.id}>
     <Link href={`/messages/${row.id}`} className="conversation-inbox-main">
-     <span className="conversation-thumb">{imageUrl?<Image src={imageUrl} alt={row.listings?.title??"Listing"} width={52} height={52} />:<Package size={20}/>}</span>
+     <span className="conversation-thumb">{imageUrl?<Image src={imageUrl} alt={row.listings?.title??"Listing"} width={52} height={52} unoptimized />:<Package size={20}/>}</span>
      <span className="conversation-inbox-copy"><strong>{row.listings?.title??"Marketplace conversation"}</strong><span className="conversation-preview">{row.preview?.body??"No messages yet. Start the conversation."}</span><time dateTime={row.preview?.created_at??row.created_at}>{new Date(row.preview?.created_at??row.created_at).toLocaleString("en-PH",{dateStyle:"medium",timeStyle:"short"})}</time></span>
      {row.unread&&<span className="conversation-unread-dot" aria-label="Unread message"/>}
     </Link>
