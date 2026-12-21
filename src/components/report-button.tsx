@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { Button, Dialog, Field, Select, Textarea } from "@/components/ui";
 
 type ReportTarget = "USER" | "LISTING";
 const reasons = [
@@ -48,34 +49,18 @@ export function ReportButton({ targetType, targetId, label = "Report", onTrigger
     } finally { setBusy(false); }
   }
 
-  return <>
-    <button type="button" className="button button-outline report-trigger" onClick={() => { onTrigger?.(); setOpen(true); }}>{label}</button>
-    {open && <div className="report-overlay" role="presentation" onMouseDown={event => {
-      if (event.target === event.currentTarget && !busy) setOpen(false);
-    }}>
-      <section className="report-dialog" role="dialog" aria-modal="true" aria-labelledby="report-title">
-        <div className="report-dialog-heading">
-          <div><span className="eyebrow">MARKETPLACE SAFETY</span><h2 id="report-title">Report {targetType === "LISTING" ? "this listing" : "this seller"}</h2></div>
-          <button type="button" className="report-close" aria-label="Close report dialog" onClick={() => setOpen(false)} disabled={busy}>×</button>
-        </div>
-        <p>Tell us what is wrong. Reports are private and reviewed by the marketplace team.</p>
-        <form onSubmit={submit}>
-          <label className="report-field">Reason
-            <select value={reason} onChange={event => setReason(event.target.value)}>
-              {reasons.map(([value, title]) => <option value={value} key={value}>{title}</option>)}
-            </select>
-          </label>
-          <label className="report-field">Additional details <span>(optional)</span>
-            <textarea value={details} onChange={event => setDetails(event.target.value)} rows={4} maxLength={2000} placeholder="Share relevant details. Please don't include passwords or payment credentials."/>
-          </label>
-          <p className="report-privacy">Your identity is only visible to authorized marketplace administrators.</p>
-          {message && <p className="form-message" role="status">{message}</p>}
-          <div className="report-dialog-actions">
-            <button type="button" className="button button-outline" onClick={() => setOpen(false)} disabled={busy}>Cancel</button>
-            <button type="submit" className="button button-dark" disabled={busy}>{busy ? "Submitting…" : "Submit report"}</button>
-          </div>
-        </form>
-      </section>
-    </div>}
-  </>;
+  return <Dialog.Root open={open} onOpenChange={setOpen}>
+    <Dialog.Trigger asChild><button type="button" className="report-trigger" onClick={() => onTrigger?.()}>{label}</button></Dialog.Trigger>
+    <Dialog.Content className="report-dialog">
+      <div className="report-dialog-heading"><div><span className="eyebrow">MARKETPLACE SAFETY</span><Dialog.Title>Report {targetType === "LISTING" ? "this listing" : "this seller"}</Dialog.Title></div><Dialog.Close asChild><button type="button" className="report-close" aria-label="Close report dialog" disabled={busy}>×</button></Dialog.Close></div>
+      <Dialog.Description>Tell us what is wrong. Reports are private and reviewed by the marketplace team.</Dialog.Description>
+      <form onSubmit={submit}>
+        <Field label="Reason" htmlFor={`report-reason-${targetType}`} required><Select id={`report-reason-${targetType}`} value={reason} onChange={setReason}>{reasons.map(([value, title]) => <option value={value} key={value}>{title}</option>)}</Select></Field>
+        <Field label="Additional details" htmlFor={`report-details-${targetType}`} help="Optional. Please do not include passwords or payment credentials."><Textarea id={`report-details-${targetType}`} value={details} onChange={event => setDetails(event.target.value)} rows={4} maxLength={2000} placeholder="Share relevant details."/></Field>
+        <p className="report-privacy">Your identity is only visible to authorized marketplace administrators.</p>
+        {message && <p className="form-message" role="status">{message}</p>}
+        <div className="report-dialog-actions"><Dialog.Close asChild><Button variant="secondary" type="button" disabled={busy}>Cancel</Button></Dialog.Close><Button variant="dark" type="submit" disabled={busy} loading={busy}>{busy ? "Submitting…" : "Submit report"}</Button></div>
+      </form>
+    </Dialog.Content>
+  </Dialog.Root>;
 }
