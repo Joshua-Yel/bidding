@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Bell, CheckCheck, Circle, Inbox } from "lucide-react";
+import { Bell, CheckCheck, Circle, Inbox, Gavel, PackageCheck, MessageCircle, ShieldCheck, Tag } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
 type NotificationRow = {
@@ -15,7 +15,7 @@ type NotificationRow = {
   created_at: string;
 };
 
-function timeLabel(value: string) {
+function NotificationIcon({ type }: { type: string }) {\n  if (["NEW_BID", "OUTBID", "AUCTION_WON"].includes(type)) return <Gavel size={17}/>;\n  if (["ORDER_CREATED", "ORDER_STATUS", "PAYMENT_RECEIVED"].includes(type)) return <PackageCheck size={17}/>;\n  if (type === "NEW_MESSAGE") return <MessageCircle size={17}/>;\n  if (type.includes("REVIEW") || type.includes("REPORT")) return <ShieldCheck size={17}/>;\n  if (type.includes("OFFER") || type.includes("SUCCESSOR")) return <Tag size={17}/>;\n  return <Bell size={17}/>;\n}\n\nfunction timeLabel(value: string) {
   return new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
 }
 
@@ -86,7 +86,7 @@ export default function NotificationsPage() {
     </div>
     {loading ? <div className="empty-state">Loading notifications…</div> : !userId ? <div className="empty-state">{message}<p><Link className="text-link" href="/login">Sign in</Link></p></div> : rows.length ? <section className="notification-list" aria-label="Notifications">
       {rows.map(row => <article className={`notification-item ${row.read_at ? "is-read" : "is-unread"}`} key={row.id}>
-        <span className="notification-icon"><Bell size={17}/></span>
+        <span className="notification-icon"><NotificationIcon type={row.type}/></span>
         <div className="notification-copy">
           <div className="notification-title-row"><strong>{row.title}</strong>{!row.read_at && <span className="unread-label"><Circle size={7} fill="currentColor"/> New</span>}</div>
           <p>{row.body}</p>
