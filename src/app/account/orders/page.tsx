@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { StatusPill, Price } from "@/components/ui";
 
 type AddressSnapshot = {
   recipient_name?: string;
@@ -266,7 +267,7 @@ export default function MyOrders() {
                 )}
                 {row.fulfillment_method && (
                   <div className="resolution-actions">
-                    <strong>{row.fulfillment_method === "PICKUP" ? "Pickup" : "Shipping"} · {row.status.replaceAll("_", " ")}</strong>
+                    <strong>{row.fulfillment_method === "PICKUP" ? "Pickup" : "Shipping"} · <StatusPill domain="order" status={row.status}/></strong>
                     {address && <span>{address.recipient_name} · {address.phone} · {[address.address_line_1, address.address_line_2, address.barangay, address.city, address.province, address.postal_code].filter(Boolean).join(", ")}</span>}
                     {shipment?.carrier && shipment.carrier !== "PICKUP" && <span>Courier: {shipment.carrier}</span>}
                     {shipment?.tracking_number && <span>Tracking number: {shipment.tracking_number}</span>}
