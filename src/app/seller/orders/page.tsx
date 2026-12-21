@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { Price, StatusPill } from "@/components/ui";
+import { Price, StatusPill, PageHeader } from "@/components/ui";
 
 type ShipmentRow = {
   id: string;
