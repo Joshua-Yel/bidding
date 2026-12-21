@@ -1,4 +1,3 @@
-import { productPhotos } from "@/data/mockListings";
 import { createClient } from "@/lib/supabase/server";
 import type { Listing } from "@/lib/types";
 
