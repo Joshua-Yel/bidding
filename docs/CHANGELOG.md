@@ -29,4 +29,4 @@
 - Imported listings are `PENDING_REVIEW`; auction records are `SCHEDULED`. No sample bids, orders, or reviews were fabricated.
 - Image references remain external URLs in `listing_images.storage_path`; UI now supports external URLs and Supabase Storage paths. Image files have not been copied into Storage.
 - Added custom auction durations from 1 to 720 whole hours.
-- Fixed desktop navigation visibility by removing an out-of-breakpoint rule hiding header actions.
+- Fixed the desktop account dropdown by removing conflicting absolute/fixed positioning and allowing Radix to position its portal; the navigation remains hidden only at the mobile breakpoint.
