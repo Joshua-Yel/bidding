@@ -15,7 +15,16 @@ type NotificationRow = {
   created_at: string;
 };
 
-function NotificationIcon({ type }: { type: string }) {\n  if (["NEW_BID", "OUTBID", "AUCTION_WON"].includes(type)) return <Gavel size={17}/>;\n  if (["ORDER_CREATED", "ORDER_STATUS", "PAYMENT_RECEIVED"].includes(type)) return <PackageCheck size={17}/>;\n  if (type === "NEW_MESSAGE") return <MessageCircle size={17}/>;\n  if (type.includes("REVIEW") || type.includes("REPORT")) return <ShieldCheck size={17}/>;\n  if (type.includes("OFFER") || type.includes("SUCCESSOR")) return <Tag size={17}/>;\n  return <Bell size={17}/>;\n}\n\nfunction timeLabel(value: string) {
+function NotificationIcon({ type }: { type: string }) {
+  if (["NEW_BID", "OUTBID", "AUCTION_WON"].includes(type)) return <Gavel size={17}/>;
+  if (["ORDER_CREATED", "ORDER_STATUS", "PAYMENT_RECEIVED"].includes(type)) return <PackageCheck size={17}/>;
+  if (type === "NEW_MESSAGE") return <MessageCircle size={17}/>;
+  if (type.includes("REVIEW") || type.includes("REPORT")) return <ShieldCheck size={17}/>;
+  if (type.includes("OFFER") || type.includes("SUCCESSOR")) return <Tag size={17}/>;
+  return <Bell size={17}/>;
+}
+
+function timeLabel(value: string) {
   return new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
 }
 
