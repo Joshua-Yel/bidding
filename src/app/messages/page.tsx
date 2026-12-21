@@ -41,7 +41,7 @@ export default function InboxPage(){
   <div className="page-heading"><span className="eyebrow">PRIVATE MESSAGES</span><h1>Messages</h1><p>Private conversations about listings and orders.</p></div>
   {rows.length?<div className="conversation-inbox">{rows.map(row=>{
    const image=row.listing?.listing_images?.slice().sort((a,b)=>a.sort_order-b.sort_order)[0]?.storage_path;
-   const imageUrl=image?( /^https?:\\/\\//i.test(image)?image:createClient().storage.from("listing-images").getPublicUrl(image).data.publicUrl):null;
+   const imageUrl=image?( /^https?:\/\//i.test(image)?image:createClient().storage.from("listing-images").getPublicUrl(image).data.publicUrl):null;
    const href=row.listing?.slug?(row.listing.listing_type==="FIXED_PRICE"?`/listing/${row.listing.slug}`:`/auctions/${row.listing.slug}`):null;
    return <article className={`conversation-inbox-row ${row.unread?"is-unread":""}`} key={row.id}>
     <Link href={`/messages/${row.id}`} className="conversation-inbox-main">
