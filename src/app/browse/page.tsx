@@ -4,6 +4,7 @@ import { getListings } from "@/lib/marketplace";
 import { ListingCard } from "@/components/listing-card";
 import { BrowseFilterControls } from "@/components/browse-filter-controls";
 import { ListingGridSkeleton } from "@/components/listing-grid-skeleton";
+import { PageHeader } from "@/components/ui";
 
 type BrowseParams = {q?:string;type?:string;category?:string;condition?:string;sort?:string};
 
@@ -26,7 +27,7 @@ export default async function BrowsePage({ searchParams }: { searchParams: Promi
   const params = await searchParams;
   const q = (params.q || "").toLowerCase();
   return <main className="page-shell">
-    <div className="page-heading"><span className="eyebrow">THE MARKETPLACE</span><h1>{q ? `Results for “${q}”` : "Browse all listings"}</h1><p>Find something useful, unusual, or worth bidding on.</p></div>
+    <PageHeader eyebrow="The marketplace" title={q ? `Results for “${q}”` : "Browse all listings"} description="Find something useful, unusual, or worth bidding on."/>
     <Suspense fallback={<ListingGridSkeleton/>}><BrowseResults params={params} q={q}/></Suspense>
   </main>;
 }
