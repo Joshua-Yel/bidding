@@ -46,7 +46,7 @@ export default function SellerHome(){
    {loading?<div className="p-12 text-center text-sm text-slate-500">Loading your seller workspace…</div>:filtered.length===0?<div className="px-6 py-14 text-center"><div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-slate-100 text-slate-500"><Package size={21}/></div><h2 className="mt-4 font-bold text-slate-900">{filter==="ALL"?"No listings yet":"No listings in this status"}</h2><p className="mt-1 text-sm text-slate-500">Create a listing to start selling on Bid.</p><Link href="/seller/listings/new" className="mt-4 inline-flex items-center gap-2 rounded-lg bg-orange-600 px-4 py-2.5 text-sm font-bold text-white">Create a listing<ChevronRight size={15}/></Link></div>:
    <div className="divide-y divide-slate-100">{filtered.map(item=>{
     const auction=auctionFor(item),image=item.listing_images?.slice().sort((a,b)=>a.sort_order-b.sort_order)[0]?.storage_path;
-    const supabase=createClient(),url=image?supabase.storage.from("listing-images").getPublicUrl(image).data.publicUrl:"";
+    const supabase=createClient(),url=image?(/^https?:\/\//i.test(image)?image:supabase.storage.from("listing-images").getPublicUrl(image).data.publicUrl):"";
     const amount=item.listing_type==="FIXED_PRICE"?item.fixed_price_minor??0:auction?.current_price_minor??auction?.starting_price_minor??0;
     const detail="/seller/listings/"+item.id;
     return <article key={item.id} className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:gap-5 sm:px-5">
