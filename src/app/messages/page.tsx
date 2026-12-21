@@ -27,8 +27,8 @@ export default function InboxPage(){
    const [listings,notifications]=await Promise.all([
     listingIds.length?supabase.from("listings").select("id,slug,listing_type,fixed_price_minor,listing_images(storage_path,sort_order)").in("id",listingIds):Promise.resolve({data:[],error:null}),
     supabase.from("notifications").select("action_url").eq("user_id",user.id).eq("type","NEW_MESSAGE").is("read_at",null),
-    ...conversationIds.map(id=>supabase.from("messages").select("body,created_at,sender_id").eq("conversation_id",id).order("created_at",{ascending:false}).limit(1).maybeSingle())
    ]);
+   const latestMessages=await Promise.all(conversationIds.map(id=>supabase.from("messages").select("body,created_at,sender_id").eq("conversation_id",id).order("created_at",{ascending:false}).limit(1).maybeSingle()));
    const listingMap=new Map((listings.data??[]).map(row=>[row.id,row as ListingMeta]));
    const unreadUrls=new Set((notifications.data??[]).map(row=>row.action_url).filter((url):url is string=>!!url));
    const next=conversations.map((row,index)=>({...row,listing:row.listing_id?listingMap.get(row.listing_id):undefined,preview:latestMessages[index].data??undefined,unread:unreadUrls.has(`/messages/${row.id}`)}));
