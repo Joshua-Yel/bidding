@@ -1,5 +1,4 @@
-import { demoListings } from "@/lib/demo-data";
-import { mockListings, productPhotos } from "@/data/mockListings";
+import { productPhotos } from "@/data/mockListings";
 import { createClient } from "@/lib/supabase/server";
 import type { Listing } from "@/lib/types";
 
@@ -27,7 +26,7 @@ function mapRow(row: Row, client: Awaited<ReturnType<typeof createClient>>): Lis
     id: String(row.id), auctionId: typeof auction?.id === "string" ? auction.id : undefined,
     sellerId: String(row.seller_id), slug: String(row.slug), title: String(row.title),
     category: String(category?.name ?? "Other permitted items"), condition: row.condition as Listing["condition"],
-    type, image: image ?? productPhotos.seiko, location: String(row.location_city ?? ""),
+    type, image: image ?? "", location: String(row.location_city ?? ""),
     seller: String(sellerProfile?.store_name ?? profile?.display_name ?? "Marketplace seller"),
     sellerVerified: ["IDENTITY","BUSINESS"].includes(String(sellerProfile?.verification_level ?? "")),
     currentPrice: Number(currentPriceMinor ?? 0) / 100,
@@ -44,7 +43,7 @@ function mapRow(row: Row, client: Awaited<ReturnType<typeof createClient>>): Lis
 
 export async function getListings(): Promise<Listing[]> {
   const supabase = await createClient();
-  if (!supabase) return demoListings.map(item => ({...item,isDemo:true}));
+  if (!supabase) return [];
   const { data, error } = await supabase.from("listings").select(listingSelect)
     .in("status",["ACTIVE","SCHEDULED"]).order("published_at",{ascending:false}).limit(48);
   if (error) throw new Error(error.message);
@@ -53,12 +52,9 @@ export async function getListings(): Promise<Listing[]> {
 
 export async function getListingBySlug(slug: string): Promise<Listing | undefined> {
   const supabase = await createClient();
-  if (supabase) {
-    const { data, error } = await supabase.from("listings").select(listingSelect)
-      .eq("slug",slug).in("status",["ACTIVE","SCHEDULED","ENDED","SOLD","UNSOLD"]).maybeSingle();
-    if (error) throw new Error(error.message);
-    if (data) return mapRow(data as unknown as Row,supabase);
-  }
-  const sampleListing = mockListings.find(item => item.slug === slug);
-  return sampleListing ? { ...sampleListing, isDemo: true } : undefined;
+  if (!supabase) return undefined;
+  const { data, error } = await supabase.from("listings").select(listingSelect)
+    .eq("slug",slug).in("status",["ACTIVE","SCHEDULED","ENDED","SOLD","UNSOLD"]).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data ? mapRow(data as unknown as Row,supabase) : undefined;
 }
