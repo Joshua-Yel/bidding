@@ -6,7 +6,8 @@
 
 ## Phase 1 — Design foundation
 - Added BID. colour tokens in Tailwind `@theme`, including accessible muted text and danger/info pairs.
-- Switched the app shell to Inter via `next/font/google`; removed the CSS Google Fonts import and legacy serif font declarations.
+- Switched the app shell to Inter via `next/font/google`; removed the CSS Google Fonts import and legacy serif/Plus Jakarta font declarations.
+- Mapped legacy stylesheet hex colours to the design tokens; all colour literals outside the `@theme` definitions have been removed from `globals.css`.
 - Added the initial shared primitive set in `src/components/ui` and documented usage in `docs/DESIGN.md`.
 - Legacy page-specific CSS remains in place while remaining routes are migrated; the stylesheet is not yet at its final minimal form.
 
