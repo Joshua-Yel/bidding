@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { StatusPill, Price } from "@/components/ui";
+import { StatusPill, Price, PageHeader } from "@/components/ui";
 
 type AddressSnapshot = {
   recipient_name?: string;
