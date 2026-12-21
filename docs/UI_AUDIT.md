@@ -46,7 +46,7 @@
 - `src/app/page.tsx` imports `mockListings` and `productPhotos` from `src/data/mockListings.ts`, and `categories` from `src/lib/demo-data.ts`.
 - The featured Seiko auction is selected from the static `mockListings` array. Its displayed price and bid count are literal values in that sample record; the countdown is hardcoded in the homepage JSX.
 - “Ending soon” and “Fresh listings” are derived from the static `mockListings` array.
-- Seller ratings and review counts are declared on the `MockListing` records in `src/data/mockListings.ts` (examples include 4.6–5.0); they are not queried from seller reviews/ratings tables by the homepage.
+- Seller ratings and review counts are declared on the `MockListing` records in `src/data/mockListings.ts` (the ten sample seller ratings are 4.9, 4.8, 4.9, 4.7, 5.0, 4.8, 4.9, 4.6, 4.9 and 4.7, with hardcoded review counts 128, 86, 203, 64, 51, 97, 42, 29, 112 and 18); they are not queried from seller reviews/ratings tables by the homepage.
 - Seller verification flags are also sample record fields (`sellerVerified`).
 - Category counts (for example 248, 186, 132) are hardcoded in the `categories` array in `src/lib/demo-data.ts`.
 - “No Reserve” and “Verified Sellers” are hardcoded quick-filter links in `src/app/page.tsx`. The audit does not establish that the destination filters are backed by verified reserve/verification data.
