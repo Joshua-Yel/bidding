@@ -4,6 +4,7 @@ import { categories } from "@/lib/demo-data";
 import { productPhotos } from "@/data/mockListings";
 import { mockListings } from "@/data/mockListings";
 import { AuctionCard } from "@/components/auction-card";
+import { ResilientImage } from "@/components/resilient-image";
 
 const featured = mockListings.find((item) => item.slug === "vintage-seiko-5-automatic-diver")!;
 const categoryVisuals = [
@@ -38,7 +39,7 @@ export default function HomePage() {
       <article className="hot-auction-card hot-auction-horizontal lg:col-span-5">
         <div className="hot-auction-heading"><span>FEATURED HOT AUCTION</span><span className="hot-live-dot"><i/> LIVE</span></div>
         <div className="hot-auction-horizontal-body">
-          <Link href={`/auctions/${featured.slug}`} className="hot-auction-image"><img src={featured.image} alt={featured.title} className="absolute inset-0 h-full w-full object-cover" loading="eager" fetchPriority="high"/></Link>
+          <Link href={`/auctions/${featured.slug}`} className="hot-auction-image"><ResilientImage src={featured.image} alt={featured.title} fill sizes="(max-width: 1024px) 100vw, 40vw" className="object-cover" loading="eager" priority/></Link>
           <div className="hot-auction-body">
             <div className="hot-auction-meta">PRE-OWNED <span>·</span> MARIKINA</div>
             <Link href={`/auctions/${featured.slug}`} className="hot-auction-title">Vintage Seiko 5 Automatic Diver</Link>
