@@ -29,7 +29,7 @@ Tokens are defined in `src/app/globals.css` under Tailwind's `@theme` directive.
 | `info` | `#175CD3` | Informational state |
 | `info-soft` | `#EFF8FF` | Informational surface |
 
-Status foregrounds must be paired with their soft surface tokens and checked for WCAG contrast. Never rely on colour alone: include readable status text.
+Status foregrounds must be paired with their soft surface tokens and checked for WCAG contrast. Never rely on colour alone: include readable status text. Brand red is 4.25:1 against the canvas, so small brand-coloured text uses the darker brand-hover token (5.60:1); the brand token remains suitable for white text on its filled action surface.
 
 ## Typography
 
