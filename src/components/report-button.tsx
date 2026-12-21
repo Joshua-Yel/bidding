@@ -55,7 +55,7 @@ export function ReportButton({ targetType, targetId, label = "Report", onTrigger
       <div className="report-dialog-heading"><div><span className="eyebrow">MARKETPLACE SAFETY</span><Dialog.Title>Report {targetType === "LISTING" ? "this listing" : "this seller"}</Dialog.Title></div><Dialog.Close asChild><button type="button" className="report-close" aria-label="Close report dialog" disabled={busy}>×</button></Dialog.Close></div>
       <Dialog.Description>Tell us what is wrong. Reports are private and reviewed by the marketplace team.</Dialog.Description>
       <form onSubmit={submit}>
-        <Field label="Reason" htmlFor={`report-reason-${targetType}`} required><Select id={`report-reason-${targetType}`} value={reason} onChange={setReason}>{reasons.map(([value, title]) => <option value={value} key={value}>{title}</option>)}</Select></Field>
+        <Field label="Reason" htmlFor={`report-reason-${targetType}`} required><Select id={`report-reason-${targetType}`} value={reason} onChange={event => setReason(event.target.value)}>{reasons.map(([value, title]) => <option value={value} key={value}>{title}</option>)}</Select></Field>
         <Field label="Additional details" htmlFor={`report-details-${targetType}`} help="Optional. Please do not include passwords or payment credentials."><Textarea id={`report-details-${targetType}`} value={details} onChange={event => setDetails(event.target.value)} rows={4} maxLength={2000} placeholder="Share relevant details."/></Field>
         <p className="report-privacy">Your identity is only visible to authorized marketplace administrators.</p>
         {message && <p className="form-message" role="status">{message}</p>}
