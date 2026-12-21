@@ -29,11 +29,11 @@ const buttonSizes: Record<ButtonSize, string> = {
   md: "ui-button-md",
   lg: "ui-button-lg",
 };
-export function Button({ variant = "dark", size = "md", loading = false, disabled, className = "", children, ...props }: ButtonProps) {
-  return <button className={`${buttonVariants[variant]} ${buttonSizes[size]} ${className}`} disabled={disabled || loading} aria-busy={loading || undefined} {...props}>
+export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function Button({ variant = "dark", size = "md", loading = false, disabled, className = "", children, ...props }, ref) {
+  return <button ref={ref} className={`${buttonVariants[variant]} ${buttonSizes[size]} ${className}`} disabled={disabled || loading} aria-busy={loading || undefined} {...props}>
     {loading && <LoaderCircle className="ui-spin" size={15} aria-hidden="true" />}{children}
   </button>;
-}
+});
 
 export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(function Input({ className = "", ...props }, ref) {
   return <input ref={ref} className={`ui-input ${className}`} {...props} />;
