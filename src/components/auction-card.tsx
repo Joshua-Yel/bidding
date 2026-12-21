@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Clock3, Gavel, MapPin, Star, Heart } from "lucide-react";
+import { ResilientImage } from "@/components/resilient-image";
 import type { MockListing } from "@/data/mockListings";
 import { peso } from "@/lib/types";
 
@@ -19,7 +20,7 @@ export function AuctionCard({ listing }: { listing: MockListing }) {
   return <article className="listing-card auction-card">
     <div className="auction-card-media">
       <Link href={href} className="card-image">
-        <img src={listing.image} alt={listing.title} className="absolute inset-0 h-full w-full object-cover" loading="lazy"/>
+        <ResilientImage src={listing.image} fallbackSrc={listing.category === "Fashion" ? "https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=1200&q=85" : undefined} alt={listing.title} fill sizes="(max-width: 640px) 48vw, (max-width: 1024px) 30vw, 22vw" loading="lazy"/>
         {auction && <span className="image-countdown tabular-nums"><Clock3 size={11}/>{remaining(listing.endsAt)}</span>}
         {!auction && <span className="image-fixed-label">BUY NOW</span>}
       </Link>
@@ -31,7 +32,7 @@ export function AuctionCard({ listing }: { listing: MockListing }) {
       <div className="seller-line"><MapPin size={11}/><span>{listing.location}</span><span className="dot">·</span><span>{listing.seller}</span></div>
       <div className="auction-card-price"><div><small>{auction ? "CURRENT BID" : "PRICE"}</small><strong className={`tabular-nums ${urgent ? "urgent-price" : ""}`}>{peso(listing.currentPrice)}</strong></div>{auction && <span className="card-bids"><Gavel size={12}/>{listing.bidCount} bids</span>}</div>
       {auction && <div className="minimum-increment">+{peso(listing.minIncrement ?? 100)} min. increment</div>}
-      <div className="auction-card-footer"><span className="seller-rating"><Star size={12} fill="currentColor"/>{listing.sellerRating.toFixed(1)}</span><Link href={href} className="auction-card-cta">{auction ? "Bid Now" : "View item"}</Link></div>
+      <div className="auction-card-footer"><span className="seller-rating"><Star size={12} fill="currentColor"/>{listing.sellerRating.toFixed(1)}</span><Link href={href} className="auction-card-cta">{auction ? "Place bid" : "View item"}</Link></div>
     </div>
   </article>;
 }
