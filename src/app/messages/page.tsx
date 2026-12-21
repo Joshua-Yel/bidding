@@ -24,7 +24,7 @@ export default function InboxPage(){
    if(!conversations.length){if(active){setRows([]);setMessage("No conversations yet.");}return;}
    const listingIds=[...new Set(conversations.map(row=>row.listing_id).filter((id):id is string=>!!id))];
    const conversationIds=conversations.map(row=>row.id);
-   const [listings,notifications,...latestMessages]=await Promise.all([
+   const [listings,notifications]=await Promise.all([
     listingIds.length?supabase.from("listings").select("id,slug,listing_type,fixed_price_minor,listing_images(storage_path,sort_order)").in("id",listingIds):Promise.resolve({data:[],error:null}),
     supabase.from("notifications").select("action_url").eq("user_id",user.id).eq("type","NEW_MESSAGE").is("read_at",null),
     ...conversationIds.map(id=>supabase.from("messages").select("body,created_at,sender_id").eq("conversation_id",id).order("created_at",{ascending:false}).limit(1).maybeSingle())
