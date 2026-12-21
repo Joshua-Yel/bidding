@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, Clock3, ShieldCheck, Tag, TrendingUp, Gavel, CheckCircle2 } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Clock3, TrendingUp, Gavel } from "lucide-react";
 import { categories } from "@/lib/demo-data";
 import { productPhotos } from "@/data/mockListings";
 import { mockListings } from "@/data/mockListings";
