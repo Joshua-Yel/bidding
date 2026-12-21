@@ -16,8 +16,8 @@ const reasons = [
   ["OTHER", "Something else"],
 ] as const;
 
-export function ReportButton({ targetType, targetId, label = "Report" }: {
-  targetType: ReportTarget; targetId?: string; label?: string;
+export function ReportButton({ targetType, targetId, label = "Report", onTrigger }: {
+  targetType: ReportTarget; targetId?: string; label?: string; onTrigger?: () => void;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -49,7 +49,7 @@ export function ReportButton({ targetType, targetId, label = "Report" }: {
   }
 
   return <>
-    <button type="button" className="button button-outline report-trigger" onClick={() => setOpen(true)}>{label}</button>
+    <button type="button" className="button button-outline report-trigger" onClick={() => { onTrigger?.(); setOpen(true); }}>{label}</button>
     {open && <div className="report-overlay" role="presentation" onMouseDown={event => {
       if (event.target === event.currentTarget && !busy) setOpen(false);
     }}>
