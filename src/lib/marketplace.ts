@@ -19,7 +19,7 @@ function mapRow(row: Row, client: Awaited<ReturnType<typeof createClient>>): Lis
   const sellerProfile = relation(profile?.seller_profiles);
   const images = rows(row.listing_images).sort((a,b) => Number(a.sort_order??0)-Number(b.sort_order??0));
   const imagePath = typeof images[0]?.storage_path === "string" ? images[0].storage_path : undefined;
-  const image = imagePath && client ? client.storage.from("listing-images").getPublicUrl(imagePath).data.publicUrl : undefined;
+  const image = imagePath && client ? (/^https?:\\/\\//i.test(imagePath) ? imagePath : client.storage.from("listing-images").getPublicUrl(imagePath).data.publicUrl) : undefined;
   const type = row.listing_type as Listing["type"];
   const auctionType = type !== "FIXED_PRICE";
   const currentPriceMinor = auctionType ? auction?.current_price_minor : row.fixed_price_minor;
