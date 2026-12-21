@@ -220,11 +220,7 @@ export default function MyOrders() {
 
   return (
     <main className="page-shell">
-      <div className="page-heading">
-        <span className="eyebrow">ACCOUNT</span>
-        <h1>Your orders</h1>
-        <p>Track purchases, payments and fulfillment.</p>
-      </div>
+      <PageHeader eyebrow="Account" title="Your orders" description="Track purchases, payments and fulfillment."/>
       {rows.length ? (
         <div className="seller-list">
           {rows.map((row) => {
