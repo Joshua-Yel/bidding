@@ -22,3 +22,11 @@
 - Updated homepage imagery/CTA consistency, auction listing layout, seller listing stats/tabs, seller listing bid activity, account and seller order summaries, offer status labels, notifications, messaging context, auth forms, and help/how-it-works/policies layouts.
 - Added an admin listing rejection-reason dialog without changing the existing `admin_review_listing` RPC signature or arguments. The reason is UI-only and is not persisted by the current RPC.
 - Remaining page migrations and full acceptance checks are still in progress; do not merge until all required checks and route/screenshot reviews pass.
+
+## 2026-12-21 — Seller demo inventory and auction duration
+
+- Migrated 10 sample listings into the Supabase seller account for `jutribiana@gmail.com`.
+- Imported listings are `PENDING_REVIEW`; auction records are `SCHEDULED`. No sample bids, orders, or reviews were fabricated.
+- Image references remain external URLs in `listing_images.storage_path`; UI now supports external URLs and Supabase Storage paths. Image files have not been copied into Storage.
+- Added custom auction durations from 1 to 720 whole hours.
+- Fixed the desktop account dropdown by removing conflicting absolute/fixed positioning and allowing Radix to position its portal; the navigation remains hidden only at the mobile breakpoint.

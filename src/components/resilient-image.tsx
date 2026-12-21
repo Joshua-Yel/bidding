@@ -9,7 +9,7 @@ type Props = Omit<ImageProps, "src"> & { src: string; fallbackSrc?: string };
 
 export function ResilientImage({ src, alt, fallbackSrc = FALLBACK_IMAGE, ...props }: Props) {
   const [currentSrc, setCurrentSrc] = useState(src);
-  return <Image {...props} src={currentSrc} alt={alt} onError={() => {
+  return <Image {...props} src={currentSrc} alt={alt} unoptimized={/^https?:\/\//i.test(currentSrc)} onError={() => {
     if (currentSrc !== fallbackSrc) setCurrentSrc(fallbackSrc);
   }} />;
 }

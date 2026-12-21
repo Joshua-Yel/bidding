@@ -18,7 +18,7 @@ export default function NewListingPage(){
  const [type,setType]=useState<"AUCTION"|"FIXED_PRICE">("AUCTION");
  const [title,setTitle]=useState(""),[description,setDescription]=useState(""),[condition,setCondition]=useState("USED");
  const [categoryId,setCategoryId]=useState(""),[city,setCity]=useState(""),[shipping,setShipping]=useState("Shipping and local pickup can be arranged.");
- const [price,setPrice]=useState(""),[increment,setIncrement]=useState("100"),[reserve,setReserve]=useState(""),[duration,setDuration]=useState("24"),[offer,setOffer]=useState(false);
+ const [price,setPrice]=useState(""),[increment,setIncrement]=useState("100"),[reserve,setReserve]=useState(""),[duration,setDuration]=useState("24"),[customDuration,setCustomDuration]=useState("24"),[offer,setOffer]=useState(false);
  const [photos,setPhotos]=useState<Photo[]>([]),[cover,setCover]=useState(0),[message,setMessage]=useState(""),[busy,setBusy]=useState(false);
  useEffect(()=>{const supabase=createClient();supabase.from("categories").select("id,name").eq("is_active",true).order("sort_order").then(({data})=>{setCategories((data??[]) as Category[]);if(data?.[0])setCategoryId(data[0].id);});const requested=new URLSearchParams(window.location.search).get("type");if(requested==="FIXED_PRICE")setType("FIXED_PRICE");},[]);
  function addFiles(list:FileList|File[]){const files=Array.from(list);const valid=files.filter(f=>/^image\/(jpeg|png|webp)$/.test(f.type)&&f.size<=8*1024*1024);if(valid.length!==files.length)setMessage("Use JPG, PNG or WebP photos up to 8 MB each.");const remaining=8-photos.length;if(valid.length>remaining)setMessage("A listing can contain up to 8 photos.");const added=valid.slice(0,remaining).map(file=>({file,url:URL.createObjectURL(file)}));setPhotos(old=>[...old,...added]);if(!photos.length&&added.length)setCover(0);}
@@ -26,13 +26,15 @@ export default function NewListingPage(){
  async function save(draft:boolean){
   if(busy)return;
   if(!categories.length){setMessage("Categories are still loading.");return;}
+  const durationHours=duration==="custom"?Number(customDuration):Number(duration);
+  if(type==="AUCTION"&&(!Number.isInteger(durationHours)||durationHours<1||durationHours>720)){setMessage("Choose a custom auction duration from 1 to 720 hours.");return;}
   if(title.trim().length<8||description.trim().length<20||!categoryId||!city.trim()||!shipping.trim()||!price||Number(price)<=0){setMessage("Complete the required details and pricing before saving.");return;}
   if(!draft&&!photos.length){setMessage("Add at least one photo before submitting for review.");return;}
   setBusy(true);setMessage("");
   try{
    const supabase=createClient(),{data:{session}}=await supabase.auth.getSession();
    if(!session?.user){router.push("/login");return;}
-   const now=new Date(),end=new Date(now.getTime()+Number(duration)*3600000);
+   const now=new Date(),end=new Date(now.getTime()+durationHours*3600000);
    const listing={title:title.trim(),description:description.trim(),condition,category_id:categoryId,listing_type:type,location_city:city.trim(),shipping_details:shipping.trim(),quantity:1,...(type==="FIXED_PRICE"?{fixed_price_minor:Math.round(Number(price)*100),offer_enabled:offer}:{})};
    const auction=type==="FIXED_PRICE"?{}:{starts_at:now.toISOString(),ends_at:end.toISOString(),starting_price_minor:Math.round(Number(price)*100),min_increment_minor:Math.round(Number(increment)*100),...(reserve?{reserve_price_minor:Math.round(Number(reserve)*100)}:{})};
    const {data,error}=draft?await supabase.rpc("save_listing_draft",{p_listing:listing,p_auction:auction}):await supabase.rpc("create_listing_with_auction",{p_listing:listing,p_auction:auction});
@@ -77,7 +79,7 @@ export default function NewListingPage(){
      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <div><label className={label}>{type==="FIXED_PRICE"?"Asking price (₱)":"Starting price (₱)"}</label><input className={field} type="number" min="1" required value={price} onChange={e=>setPrice(e.target.value)} placeholder="0"/></div>
       {type==="AUCTION"&&<div><label className={label}>Min bid increment (₱)</label><input className={field} type="number" min="1" required value={increment} onChange={e=>setIncrement(e.target.value)}/></div>}
-      {type==="AUCTION"&&<div><label className={label}>Duration</label><select className={field} value={duration} onChange={e=>setDuration(e.target.value)}><option value="6">6 hours</option><option value="12">12 hours</option><option value="24">24 hours</option><option value="48">2 days</option><option value="72">3 days</option><option value="168">7 days</option></select></div>}
+      {type==="AUCTION"&&<div><label className={label}>Duration</label><select className={field} value={duration} onChange={e=>setDuration(e.target.value)}><option value="6">6 hours</option><option value="12">12 hours</option><option value="24">24 hours</option><option value="48">2 days</option><option value="72">3 days</option><option value="168">7 days</option><option value="custom">Custom duration…</option></select>{duration==="custom"&&<div className="mt-2"><input className={field} type="number" inputMode="numeric" min="1" max="720" step="1" required value={customDuration} onChange={e=>setCustomDuration(e.target.value)} aria-label="Custom auction duration in hours" placeholder="Enter hours"/><p className="mt-1 text-xs text-slate-500">Enter 1–720 hours (up to 30 days).</p></div>}</div>}
       {type==="AUCTION"&&<div><label className={label}>Reserve price (optional, ₱)</label><input className={field} type="number" min="1" value={reserve} onChange={e=>setReserve(e.target.value)} placeholder="No reserve"/></div>}
       {type==="FIXED_PRICE"&&<label className="flex items-center gap-3 rounded-lg border border-slate-200 p-3 text-sm font-medium text-slate-700"><input type="checkbox" checked={offer} onChange={e=>setOffer(e.target.checked)} className="h-4 w-4 accent-orange-600"/>Accept Make an Offer</label>}
      </div>
@@ -88,7 +90,7 @@ export default function NewListingPage(){
     <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"><div className="border-b border-slate-100 px-5 py-4"><p className="text-xs font-bold uppercase tracking-wider text-slate-500">Live listing preview</p></div><div className="p-4">
      <div className="relative overflow-hidden rounded-lg bg-slate-100">{photos[cover]?<img src={photos[cover].url} alt="" className="aspect-[4/3] w-full object-cover"/>:<div className="flex aspect-[4/3] flex-col items-center justify-center text-slate-400"><ImagePlus size={34}/><span className="mt-2 text-xs">Your cover photo appears here</span></div>}<span className="absolute left-3 top-3 rounded-md bg-slate-950/80 px-2 py-1 text-[10px] font-bold uppercase text-white">{type==="AUCTION"?"Timed auction":"Fixed price"}</span></div>
      <p className="mt-4 text-[11px] font-semibold uppercase tracking-wide text-slate-400">{categories.find(c=>c.id===categoryId)?.name||"Category"}</p><h3 className="mt-1 line-clamp-2 min-h-12 text-base font-bold text-slate-900">{title||"Your listing title"}</h3>
-     <div className="mt-4 flex items-end justify-between border-t border-slate-100 pt-3"><div><p className="text-[11px] text-slate-500">{type==="AUCTION"?"Starting price":"Asking price"}</p><strong className="text-xl font-extrabold tabular-nums text-slate-900">{money(price)}</strong></div>{type==="AUCTION"&&<span className="text-xs text-slate-500">{duration}h duration</span>}</div><p className="mt-3 text-xs text-slate-500">{city||"Your city"} · {condition.replaceAll("_"," ")}</p>
+     <div className="mt-4 flex items-end justify-between border-t border-slate-100 pt-3"><div><p className="text-[11px] text-slate-500">{type==="AUCTION"?"Starting price":"Asking price"}</p><strong className="text-xl font-extrabold tabular-nums text-slate-900">{money(price)}</strong></div>{type==="AUCTION"&&<span className="text-xs text-slate-500">{duration==="custom"?`${customDuration}h custom`:duration+"h"} duration</span>}</div><p className="mt-3 text-xs text-slate-500">{city||"Your city"} · {condition.replaceAll("_"," ")}</p>
     </div></section>
     <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
      <button type="submit" disabled={busy||!categories.length} className="w-full rounded-lg bg-orange-600 px-4 py-3.5 text-sm font-bold text-white hover:bg-orange-700 disabled:opacity-60">{busy?"Saving…":"Submit for review"}</button>
