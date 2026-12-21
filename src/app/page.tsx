@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, Clock3, TrendingUp, Gavel } from "lucide-react";
 import { categories } from "@/lib/demo-data";
-import { productPhotos } from "@/data/mockListings";
+import { categoryPhotos } from "@/data/categoryPhotos";
 import { AuctionCard } from "@/components/auction-card";
 import { ResilientImage } from "@/components/resilient-image";
 import { getListings } from "@/lib/marketplace";
@@ -17,13 +17,13 @@ function remaining(endsAt?: string) {
 }
 
 const categoryVisuals = [
-  { slug: "electronics", image: productPhotos.switch },
-  { slug: "fashion", image: productPhotos.jordan },
-  { slug: "home-living", image: productPhotos.lamp },
-  { slug: "collectibles-hobbies", image: productPhotos.card },
-  { slug: "sports-outdoors", image: productPhotos.keychron },
-  { slug: "automotive-mobility", image: productPhotos.iphone },
-  { slug: "books-media-learning", image: productPhotos.canon },
+  { slug: "electronics", image: categoryPhotos.switch },
+  { slug: "fashion", image: categoryPhotos.jordan },
+  { slug: "home-living", image: categoryPhotos.lamp },
+  { slug: "collectibles-hobbies", image: categoryPhotos.card },
+  { slug: "sports-outdoors", image: categoryPhotos.keychron },
+  { slug: "automotive-mobility", image: categoryPhotos.iphone },
+  { slug: "books-media-learning", image: categoryPhotos.canon },
 ];
 
 export default async function HomePage() {
