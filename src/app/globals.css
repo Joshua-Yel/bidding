@@ -269,6 +269,7 @@ button,input,select,textarea{font-family:inherit}
  .category-bar{display:block;border-top:1px solid var(--border-default)}
  .category-nav{height:36px;gap:20px;overflow-x:auto;white-space:nowrap;scrollbar-width:none;font-size:10px}
  .category-nav::-webkit-scrollbar{display:none}
+ .header-actions{display:none}
  .mobile-menu{display:grid}
  .mobile-drawer{top:60px;z-index:30}
  .market-hero{grid-template-columns:1fr;gap:12px;padding-top:14px;padding-bottom:14px}
@@ -517,7 +518,7 @@ body>div{min-height:100vh}
 .account-menu-trigger{display:flex;align-items:center;gap:7px;border:0;background:transparent;color:var(--text-primary);font-size:12px;font-weight:700;cursor:pointer;max-width:180px}
 .account-avatar{width:27px;height:27px;display:grid;place-items:center;border-radius:50%;background:var(--color-brand-soft);color:var(--color-brand-hover);font-size:11px;font-weight:900}
 .account-trigger-label{max-width:105px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.account-dropdown{position:absolute;right:0;top:calc(100% + 12px);z-index:50;width:220px;padding:7px;background:var(--color-surface);border:1px solid var(--border-default);border-radius:8px;box-shadow:0 12px 30px color-mix(in srgb,var(--color-ink) 12%,transparent)}
+.account-dropdown{z-index:100;width:220px;padding:7px;background:var(--color-surface);border:1px solid var(--border-default);border-radius:8px;box-shadow:0 12px 30px color-mix(in srgb,var(--color-ink) 12%,transparent)}
 .account-dropdown-user{padding:9px 10px 11px;border-bottom:1px solid var(--border-default);display:flex;flex-direction:column;gap:3px;margin-bottom:4px;min-width:0}
 .account-dropdown-user strong{font-size:11px;overflow:hidden;text-overflow:ellipsis}
 .account-dropdown-user small{font-size:9px;color:var(--text-muted);overflow:hidden;text-overflow:ellipsis}
@@ -570,7 +571,7 @@ body>div{min-height:100vh}
  .auction-card-footer .seller-rating{font-size:9px}
  .auction-card-cta{height:26px;padding:0 9px;font-size:10px}
  .minimum-increment{font-size:8px}
- .account-dropdown{position:fixed;right:14px;top:62px}
+
 }
 
 /* Route-level streamed fallback */
