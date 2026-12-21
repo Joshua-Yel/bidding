@@ -6,7 +6,7 @@ import { MessageCircle, Package } from "lucide-react";
 
 type Conversation={id:string;listing_id:string|null;listings:{title:string}|null;created_at:string};
 type Preview={body:string;created_at:string;sender_id:string};
-type ListingMeta={slug:string;listing_type:string;fixed_price_minor:number|null;listing_images:{storage_path:string;sort_order:number}[]};
+type ListingMeta={id:string;slug:string;listing_type:string;fixed_price_minor:number|null;listing_images:{storage_path:string;sort_order:number}[]};
 type ConversationView=Conversation & {preview?:Preview;listing?:ListingMeta;unread:boolean};
 export default function InboxPage(){
  const [rows,setRows]=useState<ConversationView[]>([]);
@@ -29,7 +29,7 @@ export default function InboxPage(){
     supabase.from("notifications").select("action_url").eq("user_id",user.id).eq("type","NEW_MESSAGE").is("read_at",null),
     ...conversationIds.map(id=>supabase.from("messages").select("body,created_at,sender_id").eq("conversation_id",id).order("created_at",{ascending:false}).limit(1).maybeSingle())
    ]);
-   const listingMap=new Map((listings.data??[]).map((row:any)=>[row.id,row as ListingMeta]));
+   const listingMap=new Map((listings.data??[]).map(row=>[row.id,row as ListingMeta]));
    const unreadUrls=new Set((notifications.data??[]).map(row=>row.action_url).filter((url):url is string=>!!url));
    const next=conversations.map((row,index)=>({...row,listing:row.listing_id?listingMap.get(row.listing_id):undefined,preview:latestMessages[index].data??undefined,unread:unreadUrls.has(`/messages/${row.id}`)}));
    if(active){setRows(next);setMessage(next.length?"":"No conversations yet.");}
